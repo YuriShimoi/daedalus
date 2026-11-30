@@ -13,10 +13,15 @@ class Tables {
     if(f.type === 'bool') return `<input type="checkbox" ${data} ${f.value ? 'checked' : ''}>`;
     if(f.type === 'select')
       return `<select ${data}${cls}>${f.options.map(o => {
-        const [v, l] = Array.isArray(o) ? o : [o, o === '' ? '—' : o];   // [value, label] pairs or plain values
-        return `<option value="${Tables.esc(v)}" ${String(v) === String(f.value ?? '') ? 'selected' : ''}>${Tables.esc(l)}</option>`;
+        // [value, label] pairs or plain values
+        const plainLabel = o === '' ? '—' : o;
+        const [v, l] = Array.isArray(o) ? o : [o, plainLabel];
+        const selected = String(v) === String(f.value ?? '') ? 'selected' : '';
+        return `<option value="${Tables.esc(v)}" ${selected}>${Tables.esc(l)}</option>`;
       }).join('')}</select>`;
-    return `<input ${f.type === 'num' ? 'type="number" step="any"' : 'type="text"'} ${data}${cls} value="${Tables.esc(f.value)}" spellcheck="false"${f.placeholder ? ` placeholder="${Tables.esc(f.placeholder)}"` : ''}>`;
+    const kind = f.type === 'num' ? 'type="number" step="any"' : 'type="text"';
+    const placeholder = f.placeholder ? ` placeholder="${Tables.esc(f.placeholder)}"` : '';
+    return `<input ${kind} ${data}${cls} value="${Tables.esc(f.value)}" spellcheck="false"${placeholder}>`;
   }
 
   static #read($i) {
@@ -35,7 +40,9 @@ class Tables {
     Tables.#open.add(key.split(':').slice(0, 2).join(':'));
   }
 
-  static table($el, { rows, cols, onEdit, onDelete, bad = new Set(), ns = 't', index = (r, i) => i, icon = null, collapse = false }) {
+  static table($el, options) {
+    const { rows, cols, onEdit, onDelete, bad = new Set(), ns = 't' } = options;
+    const { index = (r, i) => i, icon = null, collapse = false } = options;
     if(!rows.length) {
       $el.innerHTML = '<div class="empty">None yet. Use + to add one.</div>';
       return;
@@ -45,21 +52,39 @@ class Tables {
     const field = (r, i, c) => {
       if(c.show && !c.show(r)) return '';
       if(typeof c.label === 'function') c = { ...c, label: c.label(r) };
-      if(c.type === 'chips') return Tables.#chips(`${ns}:${index(r, i)}:${c.key}`, c, c.get ? c.get(r) : r[c.key]);
-      const options = typeof c.options === 'function' ? c.options(r) : c.options;
-      const inp = Tables.input({ ...c, options, key: `${ns}:${index(r, i)}:${c.key}`, value: c.get ? c.get(r) : r[c.key] });
+      const key = `${ns}:${index(r, i)}:${c.key}`;
+      const value = c.get ? c.get(r) : r[c.key];
+      if(c.type === 'chips') return Tables.#chips(key, c, value);
+      const fieldOptions = typeof c.options === 'function' ? c.options(r) : c.options;
+      const inp = Tables.input({ ...c, options: fieldOptions, key, value });
       return c.type === 'bool'
         ? `<label class="fld bool" title="${Tables.esc(c.title ?? '')}">${inp}<span>${c.label}</span></label>`
         : `<label class="fld${c.wide ? ' wide' : ''}" title="${Tables.esc(c.title ?? '')}"><span>${c.label}</span>${inp}</label>`;
     };
     const folded = i => collapse && !Tables.#open.has(`${ns}:${i}`);
-    $el.innerHTML = `<div class="cards">${rows.map((r, i) => `<div class="card${bad.has(r.id) ? ' bad' : ''}${folded(index(r, i)) ? ' folded' : ''}" data-i="${index(r, i)}">
-        <div class="card-head">${collapse ? `<button class="fold" data-fold="${index(r, i)}" title="Show / hide the fields">${DAE.Icons.html('chevron-down')}</button>` : ''}${icon?.(r) ?? ''}${head ? Tables.input({ ...head, cls: 'title', key: `${ns}:${index(r, i)}:id`, value: r.id }) : `<b class="title">#${i + 1}</b>`}
-          <button class="del" data-del="${index(r, i)}" title="Delete">${DAE.Icons.html('trash')}</button></div>
-        <div class="card-grid">${cols.filter(c => c !== head).map(c => field(r, i, c)).join('')}</div>
-      </div>`).join('')}</div>`;
+    const card = (r, i) => {
+      const at = index(r, i);
+      const badClass = bad.has(r.id) ? ' bad' : '';
+      const foldedClass = folded(at) ? ' folded' : '';
+      const foldTitle = 'Show / hide the fields';
+      const foldButton = `<button class="fold" data-fold="${at}" title="${foldTitle}">${DAE.Icons.html('chevron-down')}</button>`;
+      let title = `<b class="title">#${i + 1}</b>`;
+      if(head) title = Tables.input({ ...head, cls: 'title', key: `${ns}:${at}:id`, value: r.id });
+      const del = `<button class="del" data-del="${at}" title="Delete">${DAE.Icons.html('trash')}</button>`;
+      const grid = cols.filter(c => c !== head).map(c => field(r, i, c)).join('');
+      return `<div class="card${badClass}${foldedClass}" data-i="${at}">
+        <div class="card-head">${collapse ? foldButton : ''}${icon?.(r) ?? ''}${title}
+          ${del}</div>
+        <div class="card-grid">${grid}</div>
+      </div>`;
+    };
+    $el.innerHTML = `<div class="cards">${rows.map(card).join('')}</div>`;
     const parse = f => f.match(/^[^:]*:([^:]*):(.*)$/).slice(1);
-    const list = (i, key) => { const c = cols.find(q => q.key === key), r = byIdx.get(+i); return [...(c.get ? c.get(r) : r[key])]; };
+    const list = (i, key) => {
+      const c = cols.find(q => q.key === key);
+      const r = byIdx.get(+i);
+      return [...(c.get ? c.get(r) : r[key])];
+    };
     $el.querySelectorAll('[data-f]').forEach($i => {
       $i.onchange = () => {
         const [i, key] = parse($i.dataset.f);
@@ -75,7 +100,9 @@ class Tables {
         onEdit(+i, key, list(i, key).filter((_, k) => k !== +$b.dataset.rm));
       };
     });
-    $el.querySelectorAll('[data-del]').forEach($b => { $b.onclick = () => onDelete(+$b.dataset.del); });
+    $el.querySelectorAll('[data-del]').forEach($b => {
+      $b.onclick = () => onDelete(+$b.dataset.del);
+    });
     $el.querySelectorAll('[data-fold]').forEach($b => {
       $b.onclick = () => {
         const k = `${ns}:${$b.dataset.fold}`;
@@ -95,10 +122,21 @@ class Tables {
 
   /** Label + input rows. fields: [{ key, label, type, value, options }] ; onEdit(key, raw) */
   static form($el, fields, onEdit) {
-    $el.innerHTML = fields.map(f => f.type === 'checks'
-      ? `<div class="row"><label>${f.label}</label><div class="checks">${f.items.map(c => `<label>${Tables.input({ ...c, type: 'bool' })} ${c.label}</label>`).join('')}</div></div>`
-      : `<div class="row"><label for="f-${f.key}" title="${Tables.esc(f.title ?? '')}">${f.label}</label>${Tables.input(f).replace('data-f', `id="f-${f.key}" data-f`)}</div>`).join('');
-    $el.querySelectorAll('[data-f]').forEach($i => { $i.onchange = () => onEdit($i.dataset.f, Tables.#read($i)); });
+    const checkRow = f => {
+      const checks = f.items
+        .map(c => `<label>${Tables.input({ ...c, type: 'bool' })} ${c.label}</label>`)
+        .join('');
+      return `<div class="row"><label>${f.label}</label><div class="checks">${checks}</div></div>`;
+    };
+    const fieldRow = f => {
+      const input = Tables.input(f).replace('data-f', `id="f-${f.key}" data-f`);
+      const title = Tables.esc(f.title ?? '');
+      return `<div class="row"><label for="f-${f.key}" title="${title}">${f.label}</label>${input}</div>`;
+    };
+    $el.innerHTML = fields.map(f => f.type === 'checks' ? checkRow(f) : fieldRow(f)).join('');
+    $el.querySelectorAll('[data-f]').forEach($i => {
+      $i.onchange = () => onEdit($i.dataset.f, Tables.#read($i));
+    });
   }
 
   /** Icon for an item: a key in its key color for key items, else `fallback` (or nothing). */

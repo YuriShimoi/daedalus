@@ -7,36 +7,38 @@ require('../shared/cli.js');
 const { Project, Engine, Sfxr, Wav, Samples, Instruments, Keymap, Toon, Theory } = DAE;
 const Edit = require('./src/cli/edit.js');
 
-const HELP = `apollo <command> [options]
-  new     [--mode music|sfx] [--bpm N --key C --scale minor --bars 16] [--empty] -o p.toon
-                                       starter project (lead, bass, drums with a beat); --empty: one blank track
-  edit    p.toon "<op>" ["<op>" ...] [-o out]   apply ops in order, then check. Ops (see USAGE.md):
-            song bpm= key= scale= bars= loop=1-4|on|off master=      mode music|sfx · level music|sfx simple|full
-            track add melodic|drum [name= engine= preset=] · track set|remove|up|down <track> [vol= volume= pan= ...]
-            pattern add <track> [bars=1-8] · pattern set|dup|clear|remove <pat> · pattern transpose <pat> <semis>
-            notes add|remove|set <pat> C4:step[:len[:vel[:cents]]] ... (drums: kick:0,4,8 or kick:0-15/4[:vel])
-            clip <track> <bar|from-to> <pat|:n|0>        tracks by id or name; patterns by id or Track:n
-            kit set <track> mode=synth|sample pack= · kit row <track> <row> vol= tune= decay=
-            keys template "FL style"|"One row" [root=C3] · keys set name= root= · keys bind <key> <z>
-            keys tune <key> cents= hz= note= · keys equal · keys just [C]
-            sfx add <gen> [seed= name=] · sfx set <sound> <param>= wave= lock=a,b|all unlock= name=
-            sfx generate|mutate <sound> [seed= gen= amount=] · sfx variants <sound> [n=6] · sfx paste <code> · sfx remove
-            mix add <name> layers=zap@0:100,boom@120:80 · mix set|layer|remove ... · set add|set|remove <name> items=a,b
-            export rate= bits= normalize= format=wav|opus   (Opus is written by the page; the CLI renders WAV)
-  presets                                engines, instrument presets and params, drum rows, keyboard templates
-  params                                 sound effect params, waves and generators
-  extract p.toon --inst <track> | --kit <track> | --keys  -o file.toon     save a preset / kit / keyboard template
-  apply   p.toon preset.toon [--track <track>] [-o out]                    load one into the project
-  code    p.toon --name SOUND            print the sound's apollo-sfx code (paste it in the page or with sfx paste)
-  convert p.toon --to json|toon [-o out]
-  render  song.toon -o out.wav [--loop] [--from BAR --to BAR] [--mono]
-                                       whole song, or the loop range as a seamless loop (--loop)
-  sfx     <generator> [--seed N] [--rate 44100|22050|11025|8000] [--bits 16|8] [--raw] -o out.wav
-                                       generators: ${[...Sfxr.GENERATORS, ...Sfxr.EXTRA_GENERATORS].join(' ')}
-  sfx     from project.toon --name SOUND [--rate .. --bits .. --raw] -o out.wav
-  sfxall  project.toon [-d DIR]          every sound and mix, with the project's export settings
-  info    project.toon [--json]          song, tracks, patterns, clip grid, sounds
-  packs                                  bundled sample packs`;
+const HELP = [
+  'apollo <command> [options]',
+  '  new     [--mode music|sfx] [--bpm N --key C --scale minor --bars 16] [--empty] -o p.toon',
+  '                                       starter project (lead, bass, drums with a beat); --empty: one blank track',
+  '  edit    p.toon "<op>" ["<op>" ...] [-o out]   apply ops in order, then check. Ops (see USAGE.md):',
+  '            song bpm= key= scale= bars= loop=1-4|on|off master=      mode music|sfx · level music|sfx simple|full',
+  '            track add melodic|drum [name= engine= preset=] · track set|remove|up|down <track> [vol= volume= pan= ...]',
+  '            pattern add <track> [bars=1-8] · pattern set|dup|clear|remove <pat> · pattern transpose <pat> <semis>',
+  '            notes add|remove|set <pat> C4:step[:len[:vel[:cents]]] ... (drums: kick:0,4,8 or kick:0-15/4[:vel])',
+  '            clip <track> <bar|from-to> <pat|:n|0>        tracks by id or name; patterns by id or Track:n',
+  '            kit set <track> mode=synth|sample pack= · kit row <track> <row> vol= tune= decay=',
+  '            keys template "FL style"|"One row" [root=C3] · keys set name= root= · keys bind <key> <z>',
+  '            keys tune <key> cents= hz= note= · keys equal · keys just [C]',
+  '            sfx add <gen> [seed= name=] · sfx set <sound> <param>= wave= lock=a,b|all unlock= name=',
+  '            sfx generate|mutate <sound> [seed= gen= amount=] · sfx variants <sound> [n=6] · sfx paste <code> · sfx remove',
+  '            mix add <name> layers=zap@0:100,boom@120:80 · mix set|layer|remove ... · set add|set|remove <name> items=a,b',
+  '            export rate= bits= normalize= format=wav|opus   (Opus is written by the page; the CLI renders WAV)',
+  '  presets                                engines, instrument presets and params, drum rows, keyboard templates',
+  '  params                                 sound effect params, waves and generators',
+  '  extract p.toon --inst <track> | --kit <track> | --keys  -o file.toon     save a preset / kit / keyboard template',
+  '  apply   p.toon preset.toon [--track <track>] [-o out]                    load one into the project',
+  '  code    p.toon --name SOUND            print the sound\'s apollo-sfx code (paste it in the page or with sfx paste)',
+  '  convert p.toon --to json|toon [-o out]',
+  '  render  song.toon -o out.wav [--loop] [--from BAR --to BAR] [--mono]',
+  '                                       whole song, or the loop range as a seamless loop (--loop)',
+  '  sfx     <generator> [--seed N] [--rate 44100|22050|11025|8000] [--bits 16|8] [--raw] -o out.wav',
+  '                                       generators: ' + [...Sfxr.GENERATORS, ...Sfxr.EXTRA_GENERATORS].join(' '),
+  '  sfx     from project.toon --name SOUND [--rate .. --bits .. --raw] -o out.wav',
+  '  sfxall  project.toon [-d DIR]          every sound and mix, with the project\'s export settings',
+  '  info    project.toon [--json]          song, tracks, patterns, clip grid, sounds',
+  '  packs                                  bundled sample packs'
+].join('\n');
 
 //#region [ Arguments ]
 const { parse } = DAE.Cli;
@@ -53,7 +55,10 @@ function save(file, p) {
 
 /** Track by id or name, of one kind. */
 function trackOf(p, ref, kind) {
-  const t = p.tracks.find(x => x.kind === kind && (String(x.id) === String(ref) || x.name.toLowerCase() === String(ref).toLowerCase()));
+  const wanted = String(ref).toLowerCase();
+  const t = p.tracks.find(x => {
+    return x.kind === kind && (String(x.id) === String(ref) || x.name.toLowerCase() === wanted);
+  });
   if(!t) throw new Error(`no ${kind} track "${ref}"`);
   return t;
 }
@@ -64,6 +69,8 @@ function writeWav(file, channels, rate, bits) {
 }
 
 const safe = name => String(name).replace(/[\\/:*?"<>|]+/g, '_');
+const allGenerators = () => [...Sfxr.GENERATORS, ...Sfxr.EXTRA_GENERATORS];
+const paramText = value => (Array.isArray(value) ? value.join(',') : value);
 //#endregion
 
 //#region [ Commands ]
@@ -75,15 +82,20 @@ const commands = {
       p.tracks[0].id = 1;
       p.patterns = [Project.pattern(p, 1)];
     }
-    const fields = ['bpm', 'key', 'scale', 'bars'].filter(k => args[k] !== undefined).map(k => `${k}=${args[k]}`);
+    const fields = ['bpm', 'key', 'scale', 'bars']
+      .filter(k => args[k] !== undefined)
+      .map(k => `${k}=${args[k]}`);
     if(fields.length) Edit.apply(p, [`song ${fields.join(' ')}`]);
     save(args.o, p);
-    console.log(`${args.o}: ${p.mode} project, ${p.tracks.length} track(s), ${p.song.bpm} bpm, ${p.song.bars} bars`);
+    const summary = `${p.tracks.length} track(s), ${p.song.bpm} bpm, ${p.song.bars} bars`;
+    console.log(`${args.o}: ${p.mode} project, ${summary}`);
     return 0;
   },
 
   edit(args) {
-    const file = args._[0], p = load(file), ops = args._.slice(1);
+    const file = args._[0];
+    const p = load(file);
+    const ops = args._.slice(1);
     if(!ops.length) throw new Error('no ops given');
     for(const msg of Edit.apply(p, ops)) console.log(`  ${msg}`);
     const out = args.o ?? file;
@@ -95,15 +107,21 @@ const commands = {
 
   presets() {
     for(const e of Instruments.ENGINES) {
-      const inst = Instruments.make(e), keys = Object.keys(inst).filter(k => k !== 'engine');
-      console.log(`${e.padEnd(7)} presets: ${Object.keys(Instruments.PRESETS[e]).join(' ')}`);
-      console.log(`        params:  ${keys.map(k => `${k}=${Array.isArray(inst[k]) ? inst[k].join(',') : inst[k]}`).join(' ')}`);
+      const inst = Instruments.make(e);
+      const keys = Object.keys(inst).filter(k => k !== 'engine');
+      const presets = Object.keys(Instruments.PRESETS[e]).join(' ');
+      const params = keys.map(k => `${k}=${paramText(inst[k])}`).join(' ');
+      console.log(`${e.padEnd(7)} presets: ${presets}`);
+      console.log(`        params:  ${params}`);
     }
     console.log(`chip waves: ${Instruments.CHIP_WAVES.join(' ')}`);
-    console.log(`sample packs: ${Samples.list().map(x => `${x.name} (${x.kind})`).join(', ')}`);
-    console.log(`drum rows: ${Instruments.DRUM_ROWS.join(' ')} (vol tune decay 0..1), kit mode synth|sample`);
+    const packs = Samples.list().map(x => `${x.name} (${x.kind})`).join(', ');
+    console.log(`sample packs: ${packs}`);
+    const rows = Instruments.DRUM_ROWS.join(' ');
+    console.log(`drum rows: ${rows} (vol tune decay 0..1), kit mode synth|sample`);
     console.log(`keyboard templates: ${Keymap.BUILTIN.join(', ')}`);
-    console.log(`keys: ${Theory.NAMES.join(' ')} · scales: ${Object.keys(Theory.SCALES).join(' ')}`);
+    const scales = Object.keys(Theory.SCALES).join(' ');
+    console.log(`keys: ${Theory.NAMES.join(' ')} · scales: ${scales}`);
     return 0;
   },
 
@@ -111,10 +129,12 @@ const commands = {
     let group = '';
     for(const [key, label, g, signed, def] of Sfxr.PARAMS) {
       if(g !== group) console.log((group = g));
-      console.log(`  ${key.padEnd(14)} ${label.padEnd(13)} ${signed ? '-1..1' : ' 0..1'}  default ${def}${Sfxr.SIMPLE.includes(key) ? '  (simple)' : ''}`);
+      const range = signed ? '-1..1' : ' 0..1';
+      const simple = Sfxr.SIMPLE.includes(key) ? '  (simple)' : '';
+      console.log(`  ${key.padEnd(14)} ${label.padEnd(13)} ${range}  default ${def}${simple}`);
     }
     console.log(`waves: ${Sfxr.WAVES.join(' ')}`);
-    console.log(`generators: ${[...Sfxr.GENERATORS, ...Sfxr.EXTRA_GENERATORS].join(' ')}`);
+    console.log(`generators: ${allGenerators().join(' ')}`);
     return 0;
   },
 
@@ -143,11 +163,17 @@ const commands = {
   },
 
   apply(args) {
-    const file = args._[0], p = load(file);
+    const file = args._[0];
+    const p = load(file);
     if(!args._[1]) throw new Error('missing preset file');
     const doc = Toon.decode(fs.readFileSync(args._[1], 'utf8'));
-    const pick = kind => (args.track !== undefined ? trackOf(p, args.track, kind) : p.tracks.find(x => x.kind === kind))
-      ?? (() => { throw new Error(`no ${kind} track`); })();
+    const pick = kind => {
+      const found = args.track !== undefined
+        ? trackOf(p, args.track, kind)
+        : p.tracks.find(x => x.kind === kind);
+      if(!found) throw new Error(`no ${kind} track`);
+      return found;
+    };
     let label;
     if(doc.apolloKeyboard || doc.keyboard) {
       p.keyboard = Keymap.normalize(doc.apolloKeyboard ?? doc.keyboard);
@@ -173,7 +199,8 @@ const commands = {
     const p = load(args._[0]);
     const s = p.sfx.find(x => x.name === args.name);
     if(!s) throw new Error(`no sound named "${args.name}" (have: ${p.sfx.map(x => x.name).join(', ')})`);
-    console.log('apollo-sfx:' + Buffer.from(JSON.stringify({ name: s.name, gen: s.gen, seed: s.seed, params: s.params })).toString('base64'));
+    const payload = { name: s.name, gen: s.gen, seed: s.seed, params: s.params };
+    console.log('apollo-sfx:' + Buffer.from(JSON.stringify(payload)).toString('base64'));
     return 0;
   },
 
@@ -190,31 +217,42 @@ const commands = {
   },
 
   render(args) {
-    const p = load(args._[0]), l = p.song.loop;
+    const p = load(args._[0]);
+    const l = p.song.loop;
     const loop = !!args.loop;
-    const from = args.from !== undefined ? Number(args.from) - 1 : loop ? l.from : 0;
-    const to = args.to !== undefined ? Number(args.to) : loop ? l.to : p.song.bars;
+    const defaultFrom = loop ? l.from : 0;
+    const defaultTo = loop ? l.to : p.song.bars;
+    const from = args.from !== undefined ? Number(args.from) - 1 : defaultFrom;
+    const to = args.to !== undefined ? Number(args.to) : defaultTo;
     if(!(to > from)) throw new Error('empty range');
     const r = Engine.render(p, Samples.packs, { from, to, loop });
     const ch = args.mono ? [r.L.map((v, i) => (v + r.R[i]) / 2)] : [r.L, r.R];
     writeWav(args.o, ch, 44100, 16);
-    console.log(`${args.o}: bars ${from + 1}-${to}${loop ? ' (loop)' : ''}, ${(r.L.length / 44100).toFixed(2)} s${r.clipped ? `, ${r.clipped} samples clipped` : ''}`);
+    const loopText = loop ? ' (loop)' : '';
+    const seconds = (r.L.length / 44100).toFixed(2);
+    const clippedText = r.clipped ? `, ${r.clipped} samples clipped` : '';
+    console.log(`${args.o}: bars ${from + 1}-${to}${loopText}, ${seconds} s${clippedText}`);
     return 0;
   },
 
   sfx(args) {
-    const rate = Number(args.rate ?? 44100), bits = Number(args.bits ?? 16);
+    const rate = Number(args.rate ?? 44100);
+    const bits = Number(args.bits ?? 16);
     let x, label;
     if(args._[0] === 'from') {
       const p = load(args._[1]);
       const item = [...p.sfx, ...p.mixes].find(s => s.name === args.name);
-      if(!item) throw new Error(`no sound named "${args.name}" (have: ${[...p.sfx, ...p.mixes].map(s => s.name).join(', ')})`);
+      if(!item) {
+        const have = [...p.sfx, ...p.mixes].map(s => s.name).join(', ');
+        throw new Error(`no sound named "${args.name}" (have: ${have})`);
+      }
       x = Sfxr.renderItem(p, item.id, rate);
       label = item.name;
     }
     else {
       const gen = args._[0] ?? 'random';
-      if(![...Sfxr.GENERATORS, ...Sfxr.EXTRA_GENERATORS, 'coin', 'shoot', 'boom', 'hurt', 'select', 'step'].includes(gen)) throw new Error(`unknown generator "${gen}"`);
+      const known = [...allGenerators(), 'coin', 'shoot', 'boom', 'hurt', 'select', 'step'];
+      if(!known.includes(gen)) throw new Error(`unknown generator "${gen}"`);
       const seed = Number(args.seed ?? Math.floor(Math.random() * 1e6));
       x = Sfxr.render(Sfxr.generate(gen, seed), seed, rate);
       label = `${gen} seed ${seed}`;
@@ -226,12 +264,15 @@ const commands = {
   },
 
   sfxall(args) {
-    const p = load(args._[0]), dir = args.d ?? '.', ex = p.export;
+    const p = load(args._[0]);
+    const dir = args.d ?? '.';
+    const ex = p.export;
     fs.mkdirSync(dir, { recursive: true });
     for(const item of [...p.sfx, ...p.mixes]) {
       let x = Sfxr.renderItem(p, item.id, ex.rate);
       if(ex.normalize) x = Sfxr.normalize01(x);
-      fs.writeFileSync(path.join(dir, safe(item.name) + '.wav'), Wav.encode([x], ex.rate, ex.bits));
+      const file = path.join(dir, safe(item.name) + '.wav');
+      fs.writeFileSync(file, Wav.encode([x], ex.rate, ex.bits));
     }
     console.log(`${p.sfx.length + p.mixes.length} WAV files -> ${dir}`);
     return 0;
@@ -239,40 +280,96 @@ const commands = {
 
   info(args) {
     const p = load(args._[0]);
+    const noteCount = t => {
+      return p.patterns.filter(x => x.track === t.id).reduce((a, x) => a + x.notes.length, 0);
+    };
+    const trackInfo = t => ({
+      name: t.name,
+      kind: t.kind,
+      instrument: t.kind === 'drum' ? `kit ${t.kit.mode}` : t.inst.engine,
+      id: t.id,
+      vol: t.vol,
+      pan: t.pan,
+      mute: t.mute,
+      solo: t.solo,
+      preset: t.inst?.preset ?? null,
+      clipMap: t.clips,
+      clips: t.clips.filter(Boolean).length,
+      notes: noteCount(t),
+    });
+    const patternRef = x => {
+      const owner = p.tracks.find(t => t.id === x.track);
+      const index = p.patterns.filter(y => y.track === x.track).indexOf(x) + 1;
+      return `${owner.name}:${index}`;
+    };
     const data = {
-      mode: p.mode, bpm: p.song.bpm, bars: p.song.bars, key: `${p.song.key} ${p.song.scale}`, loop: p.song.loop,
-      tracks: p.tracks.map(t => ({ name: t.name, kind: t.kind, instrument: t.kind === 'drum' ? `kit ${t.kit.mode}` : t.inst.engine,
-        id: t.id, vol: t.vol, pan: t.pan, mute: t.mute, solo: t.solo, preset: t.inst?.preset ?? null, clipMap: t.clips,
-        clips: t.clips.filter(Boolean).length, notes: p.patterns.filter(x => x.track === t.id).reduce((a, x) => a + x.notes.length, 0) })),
-      patterns: p.patterns.map(x => ({ id: x.id, track: x.track, ref: `${p.tracks.find(t => t.id === x.track).name}:${p.patterns.filter(y => y.track === x.track).indexOf(x) + 1}`,
-        bars: x.bars, notes: x.notes.length })),
-      sounds: p.sfx.map(s => s.name), mixes: p.mixes.map(m => m.name), sets: p.sets.map(s => `${s.name} x${s.items.length}`),
+      mode: p.mode,
+      bpm: p.song.bpm,
+      bars: p.song.bars,
+      key: `${p.song.key} ${p.song.scale}`,
+      loop: p.song.loop,
+      tracks: p.tracks.map(trackInfo),
+      patterns: p.patterns.map(x => ({
+        id: x.id,
+        track: x.track,
+        ref: patternRef(x),
+        bars: x.bars,
+        notes: x.notes.length,
+      })),
+      sounds: p.sfx.map(s => s.name),
+      mixes: p.mixes.map(m => m.name),
+      sets: p.sets.map(s => `${s.name} x${s.items.length}`),
       keyboard: p.keyboard.name,
     };
     if(args.json) console.log(JSON.stringify(data, null, 2));
     else {
-      console.log(`${data.mode} · ${data.bpm} bpm · ${data.bars} bars · ${data.key} · loop ${p.song.loop.on ? `${p.song.loop.from + 1}-${p.song.loop.to}` : 'off'} · keyboard "${data.keyboard}"`);
-      for(const t of data.tracks) console.log(`  ${String(t.id).padStart(2)} ${t.name.padEnd(12)} ${t.kind.padEnd(8)} ${(t.instrument + (t.preset ? ' ' + t.preset : '')).padEnd(16)} ${t.clips} clips, ${t.notes} notes${t.mute ? ' (muted)' : ''}`);
-      console.log('  patterns: ' + data.patterns.map(x => `${x.id}=${x.ref}${x.bars > 1 ? ` ${x.bars}b` : ''} (${x.notes})`).join(' · '));
+      const loop = p.song.loop;
+      const loopText = loop.on ? `${loop.from + 1}-${loop.to}` : 'off';
+      console.log(`${data.mode} · ${data.bpm} bpm · ${data.bars} bars · ${data.key} · ` +
+        `loop ${loopText} · keyboard "${data.keyboard}"`);
+      for(const t of data.tracks) {
+        const instrument = (t.instrument + (t.preset ? ' ' + t.preset : '')).padEnd(16);
+        const muted = t.mute ? ' (muted)' : '';
+        console.log(`  ${String(t.id).padStart(2)} ${t.name.padEnd(12)} ${t.kind.padEnd(8)} ` +
+          `${instrument} ${t.clips} clips, ${t.notes} notes${muted}`);
+      }
+      const patternList = data.patterns.map(x => {
+        const bars = x.bars > 1 ? ` ${x.bars}b` : '';
+        return `${x.id}=${x.ref}${bars} (${x.notes})`;
+      });
+      console.log('  patterns: ' + patternList.join(' · '));
       // clip grid: pattern number inside its track, '-' = covered by a longer clip, '.' = empty
-      console.log('  ' + ''.padEnd(14) + Array.from({ length: p.song.bars }, (_, i) => String((i + 1) % 10)).join(''));
+      const ruler = Array.from({ length: p.song.bars }, (_, i) => String((i + 1) % 10)).join('');
+      console.log('  ' + ''.padEnd(14) + ruler);
       for(const t of p.tracks) {
-        let row = '', cover = 0;
+        let row = '';
+        let cover = 0;
         t.clips.forEach(id => {
           const pat = id && p.patterns.find(x => x.id === id);
-          if(pat) { row += String(p.patterns.filter(y => y.track === t.id).indexOf(pat) + 1).slice(-1); cover = pat.bars - 1; }
-          else if(cover > 0) { row += '-'; cover--; }
+          if(pat) {
+            const number = p.patterns.filter(y => y.track === t.id).indexOf(pat) + 1;
+            row += String(number).slice(-1);
+            cover = pat.bars - 1;
+          }
+          else if(cover > 0) {
+            row += '-';
+            cover--;
+          }
           else row += '.';
         });
         console.log(`  ${t.name.slice(0, 12).padEnd(14)}${row}`);
       }
-      console.log(`  sounds: ${data.sounds.length} · mixes: ${data.mixes.length} · sets: ${data.sets.join(', ') || 0}`);
+      const sets = data.sets.length ? data.sets.join(', ') : 0;
+      console.log(`  sounds: ${data.sounds.length} · mixes: ${data.mixes.length} · sets: ${sets}`);
     }
     return 0;
   },
 
   packs() {
-    for(const p of Samples.list()) console.log(`${p.name.padEnd(14)} ${p.kind.padEnd(8)} ${String(p.zones.length).padStart(2)} zones  ${p.title} (${p.license})`);
+    for(const p of Samples.list()) {
+      const zones = String(p.zones.length).padStart(2);
+      console.log(`${p.name.padEnd(14)} ${p.kind.padEnd(8)} ${zones} zones  ${p.title} (${p.license})`);
+    }
     return 0;
   },
 };

@@ -4,7 +4,10 @@
 // kN = khN, ! (explode on the max), rN (reroll results <= N once). Shortcuts: adv = 2d20kh1, dis = 2d20kl1.
 // Only dice in the set are valid (any sides from 4 to 100).
 DAE_CORE(DAE => {
-  const MIN_SIDES = 4, MAX_SIDES = 100, MAX_DICE = 1000, MAX_EXPLODE = 100;
+  const MIN_SIDES = 4;
+  const MAX_SIDES = 100;
+  const MAX_DICE = 1000;
+  const MAX_EXPLODE = 100;
 
   class Dice {
     static DEFAULT_SET = [4, 6, 8, 10, 12, 20, 100];
@@ -21,12 +24,15 @@ DAE_CORE(DAE => {
         const rest = s.slice(i);
         let m;
         if((m = rest.match(/^(adv|dis)/i))) {
-          out.push({ t: 'dice', n: 2, s: 20, mods: [{ k: m[1].toLowerCase() === 'adv' ? 'kh' : 'kl', v: 1 }], at: i, src: m[1].toLowerCase() });
+          const word = m[1].toLowerCase();
+          const mods = [{ k: word === 'adv' ? 'kh' : 'kl', v: 1 }];
+          out.push({ t: 'dice', n: 2, s: 20, mods, at: i, src: word });
           i += m[0].length;
           continue;
         }
         if((m = rest.match(/^(\d*)[dD](\d+|%)/))) {
-          const n = m[1] === '' ? 1 : +m[1], sides = m[2] === '%' ? 100 : +m[2];
+          const n = m[1] === '' ? 1 : +m[1];
+          const sides = m[2] === '%' ? 100 : +m[2];
           const tok = { t: 'dice', n, s: sides, mods: [], at: i };
           i += m[0].length;
           // modifiers
@@ -34,20 +40,39 @@ DAE_CORE(DAE => {
             const r2 = s.slice(i);
             let mm;
             if((mm = r2.match(/^(kh|kl|dh|dl|k)(\d+)/i))) {
-              tok.mods.push({ k: mm[1].toLowerCase() === 'k' ? 'kh' : mm[1].toLowerCase(), v: +mm[2] });
+              const kind = mm[1].toLowerCase();
+              tok.mods.push({ k: kind === 'k' ? 'kh' : kind, v: +mm[2] });
               i += mm[0].length;
             }
-            else if(r2[0] === '!') { tok.mods.push({ k: '!' }); i++; }
-            else if((mm = r2.match(/^r(\d+)/i))) { tok.mods.push({ k: 'r', v: +mm[1] }); i += mm[0].length; }
+            else if(r2[0] === '!') {
+              tok.mods.push({ k: '!' });
+              i++;
+            }
+            else if((mm = r2.match(/^r(\d+)/i))) {
+              tok.mods.push({ k: 'r', v: +mm[1] });
+              i += mm[0].length;
+            }
             else break;
           }
           tok.src = s.slice(tok.at, i);
           out.push(tok);
           continue;
         }
-        if((m = rest.match(/^\d+/))) { out.push({ t: 'num', v: +m[0], at: i }); i += m[0].length; continue; }
-        if('+-*/()'.includes(s[i])) { out.push({ t: s[i], at: i }); i++; continue; }
-        if(s[i] === 'x' || s[i] === '×') { out.push({ t: '*', at: i }); i++; continue; }
+        if((m = rest.match(/^\d+/))) {
+          out.push({ t: 'num', v: +m[0], at: i });
+          i += m[0].length;
+          continue;
+        }
+        if('+-*/()'.includes(s[i])) {
+          out.push({ t: s[i], at: i });
+          i++;
+          continue;
+        }
+        if(s[i] === 'x' || s[i] === '×') {
+          out.push({ t: '*', at: i });
+          i++;
+          continue;
+        }
         err(`unexpected "${s[i]}"`);
       }
       return out;
@@ -61,7 +86,8 @@ DAE_CORE(DAE => {
       if(!text.trim()) throw new Error('empty formula');
       const toks = Dice.tokens(text);
       let p = 0;
-      const peek = () => toks[p], next = () => toks[p++];
+      const peek = () => toks[p];
+      const next = () => toks[p++];
       const BIN = { '+': 10, '-': 10, '*': 20, '/': 20 };
       const unit = () => {
         const tk = next();
@@ -73,8 +99,12 @@ DAE_CORE(DAE => {
           if(tk.n < 1) throw new Error(`${tk.src}: roll at least one die`);
           if(tk.n > MAX_DICE) throw new Error(`${tk.src}: at most ${MAX_DICE} dice`);
           for(const m of tk.mods) {
-            if(['kh', 'kl'].includes(m.k) && (m.v < 1 || m.v > tk.n)) throw new Error(`${tk.src}: keep 1 to ${tk.n}`);
-            if(['dh', 'dl'].includes(m.k) && (m.v < 0 || m.v >= tk.n)) throw new Error(`${tk.src}: drop 0 to ${tk.n - 1}`);
+            if(['kh', 'kl'].includes(m.k) && (m.v < 1 || m.v > tk.n)) {
+              throw new Error(`${tk.src}: keep 1 to ${tk.n}`);
+            }
+            if(['dh', 'dl'].includes(m.k) && (m.v < 0 || m.v >= tk.n)) {
+              throw new Error(`${tk.src}: drop 0 to ${tk.n - 1}`);
+            }
             if(m.k === 'r' && m.v >= tk.s) throw new Error(`${tk.src}: reroll value must be below ${tk.s}`);
           }
           return { t: 'dice', n: tk.n, s: tk.s, mods: tk.mods, src: tk.src };
@@ -107,7 +137,11 @@ DAE_CORE(DAE => {
     static text(ast) {
       switch(ast.t) {
         case 'num': return String(ast.v);
-        case 'dice': return ast.src === 'adv' || ast.src === 'dis' ? ast.src : `${ast.n}D${ast.s}` + ast.mods.map(m => m.k === '!' ? '!' : m.k + m.v).join('');
+        case 'dice': {
+          if(ast.src === 'adv' || ast.src === 'dis') return ast.src;
+          const mods = ast.mods.map(m => (m.k === '!' ? '!' : m.k + m.v)).join('');
+          return `${ast.n}D${ast.s}` + mods;
+        }
         case 'neg': return '-' + Dice.text(ast.a);
         case 'par': return `(${Dice.text(ast.a)})`;
         default: return `${Dice.text(ast.a)}${ast.op}${Dice.text(ast.b)}`;
@@ -120,19 +154,26 @@ DAE_CORE(DAE => {
     static random() {
       if(globalThis.crypto?.getRandomValues) {
         const a = new Uint32Array(1);
-        return () => { crypto.getRandomValues(a); return a[0] / 4294967296; };
+        return () => {
+          crypto.getRandomValues(a);
+          return a[0] / 4294967296;
+        };
       }
       return Math.random;
     }
 
     static #group(node, rnd) {
       const die = () => 1 + Math.floor(rnd() * node.s);
-      const reroll = node.mods.find(m => m.k === 'r'), explode = node.mods.some(m => m.k === '!');
+      const reroll = node.mods.find(m => m.k === 'r');
+      const explode = node.mods.some(m => m.k === '!');
       const rolls = [];
       for(let i = 0; i < node.n; i++) {
         let v = die();
         const one = { v };
-        if(reroll && v <= reroll.v) { one.was = v; one.v = v = die(); }
+        if(reroll && v <= reroll.v) {
+          one.was = v;
+          one.v = v = die();
+        }
         rolls.push(one);
         if(explode) {
           let k = 0;
@@ -153,7 +194,8 @@ DAE_CORE(DAE => {
         if(m.k === 'dl') drop = live.slice(0, m.v);
         drop.forEach(i => rolls[i].drop = true);
       }
-      return { text: Dice.text(node), sides: node.s, rolls, sum: rolls.reduce((s, d) => s + (d.drop ? 0 : d.v), 0) };
+      const sum = rolls.reduce((s, d) => s + (d.drop ? 0 : d.v), 0);
+      return { text: Dice.text(node), sides: node.s, rolls, sum };
     }
 
     /**
@@ -172,12 +214,19 @@ DAE_CORE(DAE => {
             const live = g.rolls.filter(d => !d.drop).map(d => d.v);
             return { v: g.sum, s: live.length > 1 ? `[${live.join('+')}]` : String(g.sum) };
           }
-          case 'neg': { const a = ev(n.a); return { v: -a.v, s: '-' + a.s }; }
-          case 'par': { const a = ev(n.a); return { v: a.v, s: `(${a.s})` }; }
+          case 'neg': {
+            const a = ev(n.a);
+            return { v: -a.v, s: '-' + a.s };
+          }
+          case 'par': {
+            const a = ev(n.a);
+            return { v: a.v, s: `(${a.s})` };
+          }
           default: {
-            const a = ev(n.a), b = ev(n.b);
+            const a = ev(n.a);
+            const b = ev(n.b);
             if(n.op === '/' && b.v === 0) throw new Error('division by zero');
-            const v = n.op === '+' ? a.v + b.v : n.op === '-' ? a.v - b.v : n.op === '*' ? a.v * b.v : Math.floor(a.v / b.v);
+            const v = Dice.#apply(n.op, a.v, b.v);
             return { v, s: `${a.s} ${n.op === '*' ? '×' : n.op === '/' ? '÷' : n.op} ${b.s}` };
           }
         }
@@ -188,13 +237,20 @@ DAE_CORE(DAE => {
     //#endregion
 
     //#region [ Odds ]
+    static #apply(op, x, y) {
+      if(op === '+') return x + y;
+      if(op === '-') return x - y;
+      if(op === '*') return x * y;
+      return Math.floor(x / y);
+    }
+
     // A distribution is a Map value -> probability.
     static #conv(a, b, op) {
       const out = new Map();
       for(const [x, p] of a) {
         for(const [y, q] of b) {
           if(op === '/' && y === 0) continue;
-          const v = op === '+' ? x + y : op === '-' ? x - y : op === '*' ? x * y : Math.floor(x / y);
+          const v = Dice.#apply(op, x, y);
           out.set(v, (out.get(v) ?? 0) + p * q);
         }
       }
@@ -211,7 +267,9 @@ DAE_CORE(DAE => {
       const reroll = n.mods.find(m => m.k === 'r');
       for(let v = 1; v <= n.s; v++) {
         // reroll once: a low face is replaced by a fresh roll
-        if(reroll && v <= reroll.v) for(let w = 1; w <= n.s; w++) one.set(w, (one.get(w) ?? 0) + 1 / n.s / n.s);
+        if(reroll && v <= reroll.v) {
+          for(let w = 1; w <= n.s; w++) one.set(w, (one.get(w) ?? 0) + 1 / n.s / n.s);
+        }
         else one.set(v, (one.get(v) ?? 0) + 1 / n.s);
       }
       if(n.mods.some(m => m.k === '!')) {
@@ -224,7 +282,8 @@ DAE_CORE(DAE => {
           }
         };
         add(0, 1, 0);
-        if(n.mods.some(m => m.k !== '!' && m.k !== 'r')) return null;   // keep/drop with explosions: sample
+        // keep/drop with explosions: sample
+        if(n.mods.some(m => m.k !== '!' && m.k !== 'r')) return null;
         let d = new Map([[0, 1]]);
         for(let i = 0; i < n.n; i++) d = Dice.#conv(d, e, '+');
         return d;
@@ -237,12 +296,14 @@ DAE_CORE(DAE => {
       }
       // keep / drop: enumerate sorted multisets when small enough
       if(n.s ** n.n > 2e5) return null;
-      const out = new Map(), faces = [...one];
+      const out = new Map();
+      const faces = [...one];
       const rolls = new Array(n.n);
       const walk = (i, prob) => {
         if(i === n.n) {
           const sorted = [...rolls].sort((a, b) => a - b);
-          let lo = 0, hi = sorted.length;
+          let lo = 0;
+          let hi = sorted.length;
           for(const m of keep) {
             if(m.k === 'kh') lo = Math.max(lo, hi - m.v);
             if(m.k === 'kl') hi = Math.min(hi, lo + m.v);
@@ -254,7 +315,10 @@ DAE_CORE(DAE => {
           out.set(s, (out.get(s) ?? 0) + prob);
           return;
         }
-        for(const [v, p] of faces) { rolls[i] = v; walk(i + 1, prob * p); }
+        for(const [v, p] of faces) {
+          rolls[i] = v;
+          walk(i + 1, prob * p);
+        }
       };
       walk(0, 1);
       return out;
@@ -271,13 +335,24 @@ DAE_CORE(DAE => {
         if(!exact) return null;
         switch(n.t) {
           case 'num': return new Map([[n.v, 1]]);
-          case 'dice': { const d = Dice.#groupDist(n); if(!d) exact = false; return d; }
-          case 'neg': { const a = ev(n.a); return a && new Map([...a].map(([v, p]) => [-v, p])); }
+          case 'dice': {
+            const d = Dice.#groupDist(n);
+            if(!d) exact = false;
+            return d;
+          }
+          case 'neg': {
+            const a = ev(n.a);
+            return a && new Map([...a].map(([v, p]) => [-v, p]));
+          }
           case 'par': return ev(n.a);
           default: {
-            const a = ev(n.a), b = ev(n.b);
+            const a = ev(n.a);
+            const b = ev(n.b);
             if(!a || !b) return null;
-            if(a.size * b.size > 4e6) { exact = false; return null; }
+            if(a.size * b.size > 4e6) {
+              exact = false;
+              return null;
+            }
             return Dice.#conv(a, b, n.op);
           }
         }
@@ -288,7 +363,12 @@ DAE_CORE(DAE => {
         d = new Map();
         for(let i = 0; i < samples; i++) {
           let v;
-          try { v = Dice.roll(ast, { set, rnd }).total; } catch { continue; }
+          try {
+            v = Dice.roll(ast, { set, rnd }).total;
+          }
+          catch {
+            continue;
+          }
           d.set(v, (d.get(v) ?? 0) + 1 / samples);
         }
       }
@@ -299,7 +379,8 @@ DAE_CORE(DAE => {
 
     /** P(result >= x) (or <= x with `below`). */
     static chance(odds, x, below = false) {
-      return odds.dist.reduce((s, [v, p]) => s + ((below ? v <= x : v >= x) ? p : 0), 0);
+      const hit = v => (below ? v <= x : v >= x);
+      return odds.dist.reduce((s, [v, p]) => s + (hit(v) ? p : 0), 0);
     }
     //#endregion
   }

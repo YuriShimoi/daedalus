@@ -13,7 +13,8 @@ DAE_CORE(DAE => {
      * @param {Rng} rng
      * @param {{rooms, branching, deepnest, iterations, exits}} p - rooms counts every room, entry and exits included
      */
-    static grow(rng, { rooms = 12, branching = 0.4, deepnest = 3, iterations = 40, exits = 1 } = {}) {
+    static grow(rng, params = {}) {
+      const { rooms = 12, branching = 0.4, deepnest = 3, iterations = 40, exits = 1 } = params;
       let symbols = [{ t: 'E' }, { t: 'R', d: 0 }, { t: 'X' }];
       const count = list => list.filter(s => s.t === 'R' || s.t === 'E' || s.t === 'X').length;
       let exitCount = 1;
@@ -48,7 +49,9 @@ DAE_CORE(DAE => {
 
     /** Turtle reading: nodes {id, kind, depth} and tree edges [a, b] (indexes). */
     static interpret(symbols) {
-      const nodes = [], edges = [], stack = [];
+      const nodes = [];
+      const edges = [];
+      const stack = [];
       let cur = -1;
       const add = (kind, depth) => {
         nodes.push({ kind, depth });

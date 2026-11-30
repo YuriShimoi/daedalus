@@ -5,7 +5,10 @@ class Files {
   static NOT_WIDGET = 'not an image, an Athena map, an Apollo project or audio file, '
     + 'a Hephaestus recipe or a Hermes dialog file.';
 
-  static #types = [{ description: 'Hestia board or Obsidian canvas', accept: { 'text/plain': ['.toon'], 'application/json': ['.json', '.canvas'] } }];
+  static #types = [{
+    description: 'Hestia board or Obsidian canvas',
+    accept: { 'text/plain': ['.toon'], 'application/json': ['.json', '.canvas'] },
+  }];
   static #urls = new Map();   // asset id -> object URL
   static recentList = [];
 
@@ -36,8 +39,11 @@ class Files {
   //#region [ Adding files ]
   /** Opens a picker: 'image' | 'widget' | 'replace' (a widget's file) | 'board'. */
   static async pick(kind, at, it = null) {
-    const accept = kind === 'image' ? 'image/*' : kind === 'board' ? '.toon,.json,.canvas' : '.toon,.json,.canvas,audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.ogg,.opus,.flac';
-    const files = await DAE.FileIO.pick({ accept, multiple: kind === 'image' || kind === 'widget' });
+    let accept = '.toon,.json,.canvas,audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.ogg,.opus,.flac';
+    if(kind === 'image') accept = 'image/*';
+    else if(kind === 'board') accept = '.toon,.json,.canvas';
+    const multiple = kind === 'image' || kind === 'widget';
+    const files = await DAE.FileIO.pick({ accept, multiple });
     if(!files.length) return;
     if(kind === 'board') return Files.#openFile(files[0], null);
     if(kind === 'replace') return Files.#replace(it, files[0]);
@@ -46,7 +52,8 @@ class Files {
 
   /**
    * Images become image items, tool files and audio become widgets, an Obsidian .canvas is converted
-   * (its file nodes are looked up among the files dropped with it); a board file opens. Returns the new ids.
+   * (its file nodes are looked up among the files dropped with it); a board file opens.
+   * Returns the new ids.
    */
   static async add(files, at) {
     const made = [];
@@ -58,9 +65,12 @@ class Files {
       const read = p => byName.get(String(p).split('/').pop().toLowerCase()) ?? null;
       for(const f of canvases) {
         try {
-          const src = DAE.Obsidian.fromCanvas(await f.text(), { read }), box = Board.bounds(src.items);
+          const src = DAE.Obsidian.fromCanvas(await f.text(), { read });
+          const box = Board.bounds(src.items);
           if(!box) continue;
-          App.change(b => made.push(...Board.merge(b, src, at.x + dx - box.x - box.w / 2, at.y - box.y - box.h / 2)));
+          const moveX = at.x + dx - box.x - box.w / 2;
+          const moveY = at.y - box.y - box.h / 2;
+          App.change(b => made.push(...Board.merge(b, src, moveX, moveY)));
           dx += box.w + 80;
         }
         catch(err) { alert(`Can't convert ${f.name}:\n${err.message}`); }
@@ -70,7 +80,8 @@ class Files {
     }
     for(const f of files) {
       try {
-        const bytes = await Files.#read(f), mime = f.type || Files.#mime(f.name);
+        const bytes = await Files.#read(f);
+        const mime = f.type || Files.#mime(f.name);
         if(mime.startsWith('image/')) {
           const id = await Files.#image(bytes, mime, f.name, { x: at.x + dx, y: at.y });
           made.push(id);
@@ -81,14 +92,30 @@ class Files {
         const text = isText ? new TextDecoder().decode(bytes) : null;
         const kind = Widgets.kindOf(f.name, mime, text);
         if(kind === 'board') {
-          if(files.length === 1 && (!App.dirty || confirm(`Open the board "${f.name}"? Unsaved changes here will be lost.`))) Files.#loadText(text, f.name, null);
+          const question = `Open the board "${f.name}"? Unsaved changes here will be lost.`;
+          if(files.length === 1 && (!App.dirty || confirm(question))) {
+            Files.#loadText(text, f.name, null);
+          }
           continue;
         }
-        if(!kind) { alert(`${f.name}: ${Files.NOT_WIDGET}`); continue; }
+        if(!kind) {
+          alert(`${f.name}: ${Files.NOT_WIDGET}`);
+          continue;
+        }
         App.change(b => {
-          const a = Board.addAsset(b, { name: f.name, mime: isText ? 'text/toon' : mime, data: AudioKit.toB64(bytes) });
-          const it = Board.item(b, 'widget', { tool: kind, asset: a.id, name: f.name, audio: null });
-          if(kind === 'apollo') Object.assign(it, { h: 140, fit: true });   // the player sets its height once it knows its content
+          const a = Board.addAsset(b, {
+            name: f.name,
+            mime: isText ? 'text/toon' : mime,
+            data: AudioKit.toB64(bytes),
+          });
+          const it = Board.item(b, 'widget', {
+            tool: kind,
+            asset: a.id,
+            name: f.name,
+            audio: null,
+          });
+          // the player sets its height once it knows its content
+          if(kind === 'apollo') Object.assign(it, { h: 140, fit: true });
           if(kind === 'hermes') Object.assign(it, { w: 340, h: 420 });
           Object.assign(it, { x: at.x - it.w / 2 + dx, y: at.y - it.h / 2 + dx });
           b.items.push(it);
@@ -104,21 +131,48 @@ class Files {
 
   static #mime(name) {
     const ext = name.split('.').pop().toLowerCase();
-    return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
-      wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', mp4: 'video/mp4', flac: 'audio/flac', webm: 'audio/webm' }[ext] ?? 'application/octet-stream';
+    const types = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      webp: 'image/webp',
+      svg: 'image/svg+xml',
+      wav: 'audio/wav',
+      mp3: 'audio/mpeg',
+      ogg: 'audio/ogg',
+      opus: 'audio/ogg',
+      m4a: 'audio/mp4',
+      mp4: 'video/mp4',
+      flac: 'audio/flac',
+      webm: 'audio/webm',
+    };
+    return types[ext] ?? 'application/octet-stream';
   }
 
   static async #image(bytes, mime, name, at) {
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const img = new Image();
-    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('not a readable image')); img.src = url; });
+    await new Promise((ok, fail) => {
+      img.onload = ok;
+      img.onerror = () => fail(new Error('not a readable image'));
+      img.src = url;
+    });
     URL.revokeObjectURL(url);
     const k = Math.min(1, 480 / Math.max(img.naturalWidth || 240, img.naturalHeight || 180));
     let id = 0;
     App.change(b => {
       const a = Board.addAsset(b, { name, mime, data: AudioKit.toB64(bytes) });
-      const w = Math.round((img.naturalWidth || 240) * k), h = Math.round((img.naturalHeight || 180) * k);
-      const it = Board.item(b, 'image', { asset: a.id, name, x: at.x - w / 2, y: at.y - h / 2, w, h });
+      const w = Math.round((img.naturalWidth || 240) * k);
+      const h = Math.round((img.naturalHeight || 180) * k);
+      const it = Board.item(b, 'image', {
+        asset: a.id,
+        name,
+        x: at.x - w / 2,
+        y: at.y - h / 2,
+        w,
+        h,
+      });
       b.items.push(it);
       id = it.id;
     });
@@ -126,11 +180,18 @@ class Files {
   }
 
   static async #replace(it, f) {
-    const bytes = await Files.#read(f), mime = f.type || Files.#mime(f.name), isText = /\.(toon|json|txt)$/i.test(f.name);
-    const kind = Widgets.kindOf(f.name, mime, isText ? new TextDecoder().decode(bytes) : null);
+    const bytes = await Files.#read(f);
+    const mime = f.type || Files.#mime(f.name);
+    const isText = /\.(toon|json|txt)$/i.test(f.name);
+    const text = isText ? new TextDecoder().decode(bytes) : null;
+    const kind = Widgets.kindOf(f.name, mime, text);
     if(!Board.WIDGET_TOOLS.includes(kind)) return alert(`${f.name}: ${Files.NOT_WIDGET}`);
     App.change(b => {
-      const a = Board.addAsset(b, { name: f.name, mime: isText ? 'text/toon' : mime, data: AudioKit.toB64(bytes) });
+      const a = Board.addAsset(b, {
+        name: f.name,
+        mime: isText ? 'text/toon' : mime,
+        data: AudioKit.toB64(bytes),
+      });
       Object.assign(it, { tool: kind, asset: a.id, name: f.name, audio: null });
       Board.gc(b);
     });
@@ -161,14 +222,16 @@ class Files {
 
   static #loadText(text, name, handle) {
     try {
-      // an Obsidian canvas opens as a new board (its file nodes can't be read from here: they become placeholders)
+      // an Obsidian canvas opens as a new board
+      // (its file nodes can't be read from here: they become placeholders)
       if(/\.canvas$/i.test(name) || Board.widgetKind(name, '', text) === 'canvas') {
         App.load(DAE.Obsidian.fromCanvas(text), name.replace(/\.canvas$/i, '') + '.hestia.toon');
         App.setDirty(true);
         return;
       }
       const b = Board.parse(text);
-      App.load(b, name.endsWith('.toon') ? name : name.replace(/\.\w+$/, '') + '.hestia.toon', handle);
+      const boardName = name.endsWith('.toon') ? name : name.replace(/\.\w+$/, '') + '.hestia.toon';
+      App.load(b, boardName, handle);
       Files.remember(name, text);
     }
     catch(err) { alert(`Can't read ${name}:\n${err.message}`); }
@@ -176,7 +239,12 @@ class Files {
 
   static async save(as = false) {
     const text = Board.stringify(App.b);
-    const h = await DAE.FileIO.save(text, { name: App.fileName, types: Files.#types, handle: App.handle, as });
+    const h = await DAE.FileIO.save(text, {
+      name: App.fileName,
+      types: Files.#types,
+      handle: App.handle,
+      as,
+    });
     if(h === undefined) return;
     App.handle = h;
     if(h) App.fileName = h.name;
@@ -185,7 +253,8 @@ class Files {
   }
 
   static saveJson() {
-    Files.download(App.fileName.replace(/\.toon$/, '') + '.json', new Blob([JSON.stringify(App.b)], { type: 'application/json' }));
+    const blob = new Blob([JSON.stringify(App.b)], { type: 'application/json' });
+    Files.download(App.fileName.replace(/\.toon$/, '') + '.json', blob);
   }
   //#endregion
 
@@ -193,7 +262,12 @@ class Files {
   static #store = new DAE.Store('hestia');
 
   static autosave() {
-    Files.#store.later('autosave', () => ({ name: App.fileName, dirty: App.dirty, time: Date.now(), text: Board.stringify(App.b) }));
+    Files.#store.later('autosave', () => ({
+      name: App.fileName,
+      dirty: App.dirty,
+      time: Date.now(),
+      text: Board.stringify(App.b),
+    }));
   }
 
   static recent() {

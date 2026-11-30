@@ -1,6 +1,7 @@
 // Instrument and drum kit defaults + presets. Times in seconds, levels 0..1.
 DAE_CORE(DAE => {
-  const clone = o => JSON.parse(JSON.stringify(o));   // structuredClone is missing in AudioWorklet scope
+  // structuredClone is missing in AudioWorklet scope
+  const clone = o => JSON.parse(JSON.stringify(o));
   const ENGINES = ['chip', 'pluck', 'fm', 'organ', 'sample'];
   const CHIP_WAVES = ['pulse12', 'pulse25', 'pulse50', 'tri', 'saw', 'sine', 'noise'];
   const DRUM_ROWS = ['kick', 'snare', 'hat-closed', 'hat-open', 'tom-lo', 'tom-hi', 'clap', 'crash'];
@@ -19,7 +20,9 @@ DAE_CORE(DAE => {
       lead:  { wave: 'pulse25', a: 0.005, d: 0.15, s: 0.6, r: 0.1, vibDepth: 0.15, vibSpeed: 5.5 },
       bass:  { wave: 'tri', a: 0.002, d: 0.1, s: 0.9, r: 0.05 },
       arp:   { wave: 'pulse12', a: 0.001, d: 0.08, s: 0.3, r: 0.05 },
-      pad:   { wave: 'saw', a: 0.4, d: 0.5, s: 0.7, r: 0.8, lpf: 0.45, vibDepth: 0.08, vibSpeed: 4 },
+      pad:   {
+        wave: 'saw', a: 0.4, d: 0.5, s: 0.7, r: 0.8, lpf: 0.45, vibDepth: 0.08, vibSpeed: 4,
+      },
       bell:  { wave: 'sine', a: 0.001, d: 0.9, s: 0, r: 0.6 },
       noise: { wave: 'noise', a: 0.001, d: 0.15, s: 0, r: 0.05 },
     },
@@ -49,8 +52,16 @@ DAE_CORE(DAE => {
     },
   };
 
-  const KIT_DEFAULT = { kick: [0.9, 0.5, 0.5], snare: [0.7, 0.5, 0.5], 'hat-closed': [0.45, 0.5, 0.4], 'hat-open': [0.4, 0.5, 0.5],
-    'tom-lo': [0.7, 0.4, 0.5], 'tom-hi': [0.65, 0.6, 0.5], clap: [0.6, 0.5, 0.5], crash: [0.4, 0.5, 0.6] };
+  const KIT_DEFAULT = {
+    kick: [0.9, 0.5, 0.5],
+    snare: [0.7, 0.5, 0.5],
+    'hat-closed': [0.45, 0.5, 0.4],
+    'hat-open': [0.4, 0.5, 0.5],
+    'tom-lo': [0.7, 0.4, 0.5],
+    'tom-hi': [0.65, 0.6, 0.5],
+    clap: [0.6, 0.5, 0.5],
+    crash: [0.4, 0.5, 0.6],
+  };
 
   class Instruments {
     static ENGINES = ENGINES;
@@ -68,7 +79,10 @@ DAE_CORE(DAE => {
     static normalize(inst) {
       const engine = ENGINES.includes(inst?.engine) ? inst.engine : 'chip';
       const out = Instruments.make(engine);
-      for(const k of Object.keys(out)) if(inst?.[k] !== undefined) out[k] = k === 'drawbars' ? [...inst[k]].map(Number) : inst[k];
+      for(const k of Object.keys(out)) {
+        if(inst?.[k] === undefined) continue;
+        out[k] = k === 'drawbars' ? [...inst[k]].map(Number) : inst[k];
+      }
       if(inst?.preset) out.preset = inst.preset;
       return out;
     }

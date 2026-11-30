@@ -3,7 +3,12 @@ require('../../../shared/core.js');
 require('../../../shared/rng.js');
 require('../../../shared/toon.js');
 for(const f of ['model', 'validate', 'effects', 'events', 'rules', 'check', 'solver', 'lsystem', 'generator', 'layout', 'svg']) {
-  try { require.resolve(`./${f}.js`); } catch { continue; }
+  try {
+    require.resolve(`./${f}.js`);
+  }
+  catch {
+    continue;
+  }
   require(`./${f}.js`);
 }
 module.exports = globalThis.DAE;

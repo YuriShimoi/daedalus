@@ -33,7 +33,10 @@ DAE_CORE(DAE => {
       }
       else if(this.stage === 3) {
         this.v *= this.rc;
-        if(this.v < 0.0003) { this.stage = 4; this.v = 0; }
+        if(this.v < 0.0003) {
+          this.stage = 4;
+          this.v = 0;
+        }
       }
       else this.v = 0;
       return this.v;
@@ -61,16 +64,22 @@ DAE_CORE(DAE => {
   /** RBJ band-pass biquad (constant peak gain). */
   class Bandpass {
     constructor(fc, q, sr) {
-      const w = TAU * fc / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
-      this.b0 = al / a0; this.b2 = -al / a0;
-      this.a1 = -2 * Math.cos(w) / a0; this.a2 = (1 - al) / a0;
+      const w = TAU * fc / sr;
+      const al = Math.sin(w) / (2 * q);
+      const a0 = 1 + al;
+      this.b0 = al / a0;
+      this.b2 = -al / a0;
+      this.a1 = -2 * Math.cos(w) / a0;
+      this.a2 = (1 - al) / a0;
       this.x1 = this.x2 = this.y1 = this.y2 = 0;
     }
 
     run(x) {
       const y = this.b0 * x + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
-      this.x2 = this.x1; this.x1 = x;
-      this.y2 = this.y1; this.y1 = y;
+      this.x2 = this.x1;
+      this.x1 = x;
+      this.y2 = this.y1;
+      this.y1 = y;
       return y;
     }
   }
@@ -80,7 +89,9 @@ DAE_CORE(DAE => {
     constructor(seed = 1) { this.s = (seed >>> 0) || 0x9E3779B9; }
     next() {
       let s = this.s;
-      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+      s ^= s << 13;
+      s ^= s >>> 17;
+      s ^= s << 5;
       this.s = s >>> 0;
       return this.s / 2147483648 - 1;
     }
@@ -104,11 +115,16 @@ DAE_CORE(DAE => {
     release() { this.env?.release(); }
 
     next() {
-      if(this.gate !== Infinity && --this.gate <= 0) { this.gate = Infinity; this.release(); }
+      if(this.gate !== Infinity && --this.gate <= 0) {
+        this.gate = Infinity;
+        this.release();
+      }
       const v = this.sample();
       this.t++;
       // ends on envelope end, or after 0.3 s of near silence (decaying strings, one-shots)
-      if(Math.abs(v) < 0.0002) { if(++this.quiet > this.sr * 0.3 && this.t > this.sr * 0.05) this.done = true; }
+      if(Math.abs(v) < 0.0002) {
+        if(++this.quiet > this.sr * 0.3 && this.t > this.sr * 0.05) this.done = true;
+      }
       else this.quiet = 0;
       if(this.env?.done) this.done = true;
       return v;
@@ -133,20 +149,35 @@ DAE_CORE(DAE => {
       const i = this.i;
       if(this.glideK !== 1) {
         this.cur *= this.glideK;
-        if((this.glideK > 1 && this.cur >= this.hz) || (this.glideK < 1 && this.cur <= this.hz)) { this.cur = this.hz; this.glideK = 1; }
+        const reachedUp = this.glideK > 1 && this.cur >= this.hz;
+        const reachedDown = this.glideK < 1 && this.cur <= this.hz;
+        if(reachedUp || reachedDown) {
+          this.cur = this.hz;
+          this.glideK = 1;
+        }
       }
       let f = this.cur;
-      if(i.vibDepth > 0) f *= 2 ** (i.vibDepth * Math.sin(TAU * i.vibSpeed * this.t / this.sr) / 12);
+      if(i.vibDepth > 0) {
+        const vib = i.vibDepth * Math.sin(TAU * i.vibSpeed * this.t / this.sr) / 12;
+        f *= 2 ** vib;
+      }
       this.ph += f / this.sr;
       if(this.ph >= 1) this.ph -= Math.floor(this.ph);
       const p = this.ph;
       let s;
       switch(i.wave) {
-        case 'tri': s = Math.round((1 - Math.abs(p * 2 - 1)) * 15) / 15 * 2 - 1; break;   // NES 4-bit triangle
-        case 'saw': s = 1 - p * 2; break;
-        case 'sine': s = Math.sin(TAU * p); break;
+        case 'tri':
+          // NES 4-bit triangle
+          s = Math.round((1 - Math.abs(p * 2 - 1)) * 15) / 15 * 2 - 1;
+          break;
+        case 'saw':
+          s = 1 - p * 2;
+          break;
+        case 'sine':
+          s = Math.sin(TAU * p);
+          break;
         case 'noise': {
-          const q = (p * 16) | 0;
+          const q = Math.floor(p * 16);
           if(q !== this.q) {
             this.q = q;
             const bit = (this.lfsr ^ (this.lfsr >> 1)) & 1;   // NES 15-bit LFSR
@@ -174,10 +205,15 @@ DAE_CORE(DAE => {
       this.rho = 10 ** (-3 / (t60 * o.hz));
       this.relRho = 10 ** (-3 / (0.12 * o.hz));
       // excitation: noise, darker for soft notes, pick-position comb filter
-      const rng = new Noise(o.seed), L = Math.ceil(this.len), e = new Float32Array(L);
+      const rng = new Noise(o.seed);
+      const L = Math.ceil(this.len);
+      const e = new Float32Array(L);
       let lp = 0;
       const bright = 0.35 + 0.6 * this.vel;
-      for(let k = 0; k < L; k++) { lp += (rng.next() - lp) * bright; e[k] = lp; }
+      for(let k = 0; k < L; k++) {
+        lp += (rng.next() - lp) * bright;
+        e[k] = lp;
+      }
       const P = Math.max(1, Math.round(i.pos * L));
       for(let k = 0; k < L; k++) this.buf[k] = e[k] - e[(k - P + L) % L] * 0.9;
       this.w = L;
@@ -195,7 +231,8 @@ DAE_CORE(DAE => {
     #read(d) {
       let pos = this.w - d;
       while(pos < 0) pos += this.n;
-      const i0 = Math.floor(pos), fr = pos - i0;
+      const i0 = Math.floor(pos);
+      const fr = pos - i0;
       return this.buf[i0 % this.n] * (1 - fr) + this.buf[(i0 + 1) % this.n] * fr;
     }
 
@@ -268,13 +305,17 @@ DAE_CORE(DAE => {
       this.step = o.ratio * o.zone.rate / o.sr;
       this.pos = 0;
       this.lp = new Lowpass(i.lpf ?? 1, o.sr);
-      this.fade = o.fade ?? 0;   // samples time constant of an extra decay (drum "decay" knob), 0 = none
+      // samples time constant of an extra decay (drum "decay" knob), 0 = none
+      this.fade = o.fade ?? 0;
       this.gain = o.gain ?? 1;
     }
 
     sample() {
-      const k = this.pos | 0;
-      if(k + 1 >= this.data.length) { this.done = true; return 0; }
+      const k = Math.floor(this.pos);
+      if(k + 1 >= this.data.length) {
+        this.done = true;
+        return 0;
+      }
       const fr = this.pos - k;
       let s = this.data[k] * (1 - fr) + this.data[k + 1] * fr;
       this.pos += this.step;
@@ -320,7 +361,9 @@ DAE_CORE(DAE => {
     }
 
     sample() {
-      const t = this.t / this.sr, n = this.rng.next(), ds = this.ds;
+      const t = this.t / this.sr;
+      const n = this.rng.next();
+      const ds = this.ds;
       let s, amp;
       switch(this.kind) {
         case 'kick': {
@@ -333,7 +376,8 @@ DAE_CORE(DAE => {
         case 'snare':
           this.ph += 185 * this.tf / this.sr;
           amp = Math.exp(-t / (0.13 * ds));
-          s = Math.sin(TAU * this.ph) * Math.exp(-t / (0.06 * ds)) * 0.5 + this.sbp.run(n) * 1.6 * amp;
+          s = Math.sin(TAU * this.ph) * Math.exp(-t / (0.06 * ds)) * 0.5
+            + this.sbp.run(n) * 1.6 * amp;
           break;
         case 'hat-closed':
         case 'hat-open':
@@ -371,10 +415,14 @@ DAE_CORE(DAE => {
 
     /** Nearest zone of a melodic pack, or undefined. */
     static zone(pack, midi) {
-      let best, dist = Infinity;
+      let best;
+      let dist = Infinity;
       for(const z of pack?.zones ?? []) {
         const d = Math.abs(z.note - midi);
-        if(z.note !== undefined && d < dist) { best = z; dist = d; }
+        if(z.note !== undefined && d < dist) {
+          best = z;
+          dist = d;
+        }
       }
       return best;
     }
@@ -387,10 +435,18 @@ DAE_CORE(DAE => {
       if(o.kind === 'drum') {
         const kit = o.kit;
         const row = kit.rows[((o.pitch % kit.rows.length) + kit.rows.length) % kit.rows.length];
-        const z = kit.mode === 'sample' ? o.packs?.[kit.pack]?.zones.find(x => x.row === row.name) : null;
+        const pack = kit.mode === 'sample' ? o.packs?.[kit.pack] : null;
+        const z = pack?.zones.find(x => x.row === row.name);
         if(z) {
           const fade = row.decay < 0.95 ? o.sr * 0.03 * 60 ** row.decay : 0;
-          return new SampleVoice({ ...o, inst: { vol: row.vol }, zone: z, ratio: 2 ** ((row.tune - 0.5) * 2), fade, gate: Infinity });
+          return new SampleVoice({
+            ...o,
+            inst: { vol: row.vol },
+            zone: z,
+            ratio: 2 ** ((row.tune - 0.5) * 2),
+            fade,
+            gate: Infinity,
+          });
         }
         return new DrumVoice({ ...o, row });
       }
@@ -403,8 +459,17 @@ DAE_CORE(DAE => {
           const pack = o.packs?.[inst.pack];
           const midi = 69 + 12 * Math.log2(o.hz / 440);
           const z = Synth.zone(pack, midi);
-          if(z) return new SampleVoice({ ...o, zone: z, ratio: o.hz / DAE.Theory.hz(z.note), gain: 0.9 });
-          return new FmVoice({ ...o, inst: { ...DAE.Instruments.make('fm'), vol: inst.vol, a: inst.a, d: inst.d, s: inst.s, r: inst.r } });   // pack missing
+          if(z) {
+            const ratio = o.hz / DAE.Theory.hz(z.note);
+            return new SampleVoice({ ...o, zone: z, ratio, gain: 0.9 });
+          }
+          // pack missing
+          const fm = { ...DAE.Instruments.make('fm'), vol: inst.vol };
+          fm.a = inst.a;
+          fm.d = inst.d;
+          fm.s = inst.s;
+          fm.r = inst.r;
+          return new FmVoice({ ...o, inst: fm });
         }
         default: return new ChipVoice(o);
       }

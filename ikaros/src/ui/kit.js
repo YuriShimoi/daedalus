@@ -2,7 +2,11 @@
 // highlight, splitters, copy / download, html escaping, a debounce).
 class Kit {
   static esc(s) {
-    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   static icon(name, cls = '') {
@@ -11,7 +15,10 @@ class Kit {
 
   static later(fn, ms = 250) {
     let t = 0;
-    return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+    return (...a) => {
+      clearTimeout(t);
+      t = setTimeout(() => fn(...a), ms);
+    };
   }
 
   /** Element from html (first element). */
@@ -44,13 +51,19 @@ class Kit {
   static split($split, $pane, set, { min = 160, max = 900, after = false, axis = 'x' } = {}) {
     $split.addEventListener('pointerdown', e => {
       e.preventDefault();
-      const start = axis === 'x' ? e.clientX : e.clientY, base = axis === 'x' ? $pane.offsetWidth : $pane.offsetHeight;
+      const horizontal = axis === 'x';
+      const start = horizontal ? e.clientX : e.clientY;
+      const base = horizontal ? $pane.offsetWidth : $pane.offsetHeight;
       $split.classList.add('drag');
       const move = ev => {
         const d = (axis === 'x' ? ev.clientX : ev.clientY) - start;
         set(Math.max(min, Math.min(max, base + (after ? -d : d))));
       };
-      const up = () => { $split.classList.remove('drag'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+      const up = () => {
+        $split.classList.remove('drag');
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+      };
       addEventListener('pointermove', move);
       addEventListener('pointerup', up);
     });
@@ -80,21 +93,31 @@ class Kit {
     if(/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(t)) return Kit.#tok(v, 'number');
     if(t === 'true' || t === 'false') return Kit.#tok(v, 'boolean');
     if(t === 'null') return Kit.#tok(v, 'null');
-    if(t.includes(',')) return v.split(/(,)/).map(p => (p === ',' ? Kit.#tok(',', 'punct') : Kit.#toonValue(p))).join('');
+    if(t.includes(',')) {
+      const parts = v.split(/(,)/);
+      return parts.map(p => (p === ',' ? Kit.#tok(',', 'punct') : Kit.#toonValue(p))).join('');
+    }
     return Kit.#tok(v, 'string');
   }
 
   static highlightTOON(text) {
     return text.split('\n').map(line => {
-      const m = line.match(/^(\s*)(- )?([\w$.-]+|"(?:[^"\\]|\\.)*")?(\[\d+\])?(\{[^}]*\})?(:)( ?)(.*)$/);
+      const pattern =
+        /^(\s*)(- )?([\w$.-]+|"(?:[^"\\]|\\.)*")?(\[\d+\])?(\{[^}]*\})?(:)( ?)(.*)$/;
+      const m = line.match(pattern);
       if(line.trimStart().startsWith('#')) return Kit.#tok(line, 'null');
       if(!m) {
         const lm = line.match(/^(\s*)(- )?(.*)$/);
         return Kit.esc(lm[1]) + (lm[2] ? Kit.#tok(lm[2], 'punct') : '') + Kit.#toonValue(lm[3]);
       }
       const [, ind, dash, key, count, fields, colon, sp, rest] = m;
-      return Kit.esc(ind) + (dash ? Kit.#tok(dash, 'punct') : '') + (key ? Kit.#tok(key, 'key') : '') + (count ? Kit.#tok(count, 'head') : '')
-        + (fields ? Kit.#tok(fields, 'head') : '') + Kit.#tok(colon, 'punct') + sp + Kit.#toonValue(rest);
+      const parts = [Kit.esc(ind)];
+      if(dash) parts.push(Kit.#tok(dash, 'punct'));
+      if(key) parts.push(Kit.#tok(key, 'key'));
+      if(count) parts.push(Kit.#tok(count, 'head'));
+      if(fields) parts.push(Kit.#tok(fields, 'head'));
+      parts.push(Kit.#tok(colon, 'punct'), sp, Kit.#toonValue(rest));
+      return parts.join('');
     }).join('\n');
   }
   //#endregion
@@ -110,7 +133,11 @@ Kit.Code = class Code {
   constructor($host, o = {}) {
     this.o = o;
     this.lang = o.lang ?? null;
-    this.$ = Kit.el(`<div class="code"><div class="gut"></div><div class="body"><pre><div class="in"><div class="marks"></div><code></code></div></pre><textarea spellcheck="false" autocomplete="off"></textarea></div></div>`);
+    this.$ = Kit.el(
+      '<div class="code"><div class="gut"></div><div class="body">' +
+      '<pre><div class="in"><div class="marks"></div><code></code></div></pre>' +
+      '<textarea spellcheck="false" autocomplete="off"></textarea></div></div>'
+    );
     $host.append(this.$);
     this.$gut = this.$.querySelector('.gut');
     this.$pre = this.$.querySelector('pre');
@@ -121,11 +148,17 @@ Kit.Code = class Code {
     this.$ta.readOnly = !!o.readOnly;
     this.marks = [];
     this.errLine = 0;
-    this.$ta.addEventListener('input', () => { this.#render(); o.onInput?.(this.value); });
+    this.$ta.addEventListener('input', () => {
+      this.#render();
+      o.onInput?.(this.value);
+    });
     this.$ta.addEventListener('scroll', () => this.#sync());
     const cursor = () => o.onCursor?.(this.line());
     this.$ta.addEventListener('click', cursor);
-    this.$ta.addEventListener('keyup', e => { if(e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page')) cursor(); });
+    this.$ta.addEventListener('keyup', e => {
+      const moves = e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End';
+      if(moves || e.key.startsWith('Page')) cursor();
+    });
     this.$ta.addEventListener('keydown', e => {
       if(e.key === 'Tab' && !this.$ta.readOnly) {
         e.preventDefault();
@@ -163,7 +196,7 @@ Kit.Code = class Code {
   }
 
   error(line) {
-    this.errLine = line || 0;
+    this.errLine = line ? line : 0;
     this.#gutter();
     this.#drawMarks();
   }
@@ -171,7 +204,9 @@ Kit.Code = class Code {
   /** Scrolls so `line` shows about a third from the top (only when it is out of view). */
   reveal(line, force = false) {
     const row = parseFloat(getComputedStyle(this.$).lineHeight) || 20;
-    const y = (line - 1) * row, top = this.$ta.scrollTop, h = this.$ta.clientHeight;
+    const y = (line - 1) * row;
+    const top = this.$ta.scrollTop;
+    const h = this.$ta.clientHeight;
     if(force || y < top || y > top + h - row * 2) this.$ta.scrollTop = Math.max(0, y - h / 3);
     this.#sync();
   }
@@ -194,7 +229,12 @@ Kit.Code = class Code {
     const text = this.$ta.value;
     const plain = !this.lang || text.length > Code.MAX_HL;
     this.$.classList.toggle('plain', plain);
-    this.$code.innerHTML = plain ? '' : (this.lang === 'json' ? Kit.highlightJSON(text) : Kit.highlightTOON(text)) + '\n';
+    let html = '';
+    if(!plain) {
+      const highlighted = this.lang === 'json' ? Kit.highlightJSON(text) : Kit.highlightTOON(text);
+      html = highlighted + '\n';
+    }
+    this.$code.innerHTML = html;
     this.#gutter();
     this.#sync();
   }
@@ -213,11 +253,16 @@ Kit.Code = class Code {
     const row = parseFloat(getComputedStyle(this.$).lineHeight) || 20;
     const all = [...this.marks];
     if(this.errLine) all.push({ from: this.errLine, to: this.errLine, cls: 'err' });
-    this.$marks.innerHTML = all.map(m => `<div class="${m.cls ?? ''}" style="top:${(m.from - 1) * row}px;height:${(m.to - m.from + 1) * row}px"></div>`).join('');
+    this.$marks.innerHTML = all.map(m => {
+      const top = (m.from - 1) * row;
+      const height = (m.to - m.from + 1) * row;
+      return `<div class="${m.cls ?? ''}" style="top:${top}px;height:${height}px"></div>`;
+    }).join('');
   }
 
   #sync() {
-    const x = this.$ta.scrollLeft, y = this.$ta.scrollTop;
+    const x = this.$ta.scrollLeft;
+    const y = this.$ta.scrollTop;
     this.$in.style.transform = `translate(${-x}px, ${-y}px)`;
     this.$gut.scrollTop = y;
   }

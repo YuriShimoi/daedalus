@@ -23,7 +23,13 @@
     }
 
     /** Zooms by `f` keeping the world point under client (cx, cy) in place (the center when omitted). */
-    static zoomAt(v, r, f, cx = r.left + r.width / 2, cy = r.top + r.height / 2, min = 0.05, max = 8) {
+    static zoomAt(
+      v, r, f,
+      cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2,
+      min = 0.05,
+      max = 8
+    ) {
       const before = View.toWorld(v, r, cx, cy);
       v.zoom = Math.min(max, Math.max(min, v.zoom * f));
       const after = View.toWorld(v, r, cx, cy);
@@ -41,8 +47,10 @@
 
     /** Fits a world box with `pad` client px around it (zoom capped at `max`). */
     static fit(v, r, box, { pad = 60, min = 0.05, max = 2 } = {}) {
-      const w = Math.max(1, box.w), h = Math.max(1, box.h);
-      v.zoom = Math.min(max, Math.max(min, Math.min((r.width - pad * 2) / w, (r.height - pad * 2) / h)));
+      const w = Math.max(1, box.w);
+      const h = Math.max(1, box.h);
+      const fitZoom = Math.min((r.width - pad * 2) / w, (r.height - pad * 2) / h);
+      v.zoom = Math.min(max, Math.max(min, fitZoom));
       return View.center(v, r, box.x + box.w / 2, box.y + box.h / 2);
     }
 

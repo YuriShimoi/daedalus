@@ -8,7 +8,14 @@ class App {
   static sel = new Set();           // selected item ids
   static edgeSel = 0;               // selected edge id
   static tool = 'select';
-  static style = { color: '#FFFFFF', fill: 'none', width: 2, size: 20, border: Board.border, shape: 'rect' };
+  static style = {
+    color: '#FFFFFF',
+    fill: 'none',
+    width: 2,
+    size: 20,
+    border: Board.border,
+    shape: 'rect',
+  };
   static fileName = 'untitled.hestia.toon';
   static handle = null;
   static dirty = false;
@@ -48,7 +55,8 @@ class App {
 
   /** Fits a world box (or every item) in the board. */
   static fit(box = Board.bounds(App.b.items), pad = 60) {
-    const r = App.#rect(), v = App.view;
+    const r = App.#rect();
+    const v = App.view;
     if(!box) Object.assign(v, { x: -r.width / 2, y: -r.height / 2, zoom: 1 });
     else DAE.View.fit(v, r, box, { pad, max: 2 });
     Render.view();
@@ -58,7 +66,11 @@ class App {
   //#region [ Changes ]
   static snapshot() {
     for(const a of App.b.assets) App.pool.set(a.id, a);
-    return JSON.stringify({ items: App.b.items, edges: App.b.edges, assets: App.b.assets.map(a => a.id) });
+    return JSON.stringify({
+      items: App.b.items,
+      edges: App.b.edges,
+      assets: App.b.assets.map(a => a.id),
+    });
   }
 
   static #restore(snap) {
@@ -144,7 +156,8 @@ class App {
     if(!items.length) return false;
     const ids = new Set(items.map(i => i.id));
     App.clip = JSON.parse(JSON.stringify({
-      items, edges: App.b.edges.filter(e => ids.has(e.from) && ids.has(e.to)),
+      items,
+      edges: App.b.edges.filter(e => ids.has(e.from) && ids.has(e.to)),
       assets: App.b.assets.filter(a => items.some(i => i.asset === a.id || i.audio === a.id)),
     }));
     return true;
@@ -154,8 +167,10 @@ class App {
   static paste(at = null, d = 24) {
     if(!App.clip) return;
     App.change(b => {
-      const box = Board.bounds(App.clip.items), map = new Map();
-      const dx = at ? at.x - box.x - box.w / 2 : d, dy = at ? at.y - box.y - box.h / 2 : d;
+      const box = Board.bounds(App.clip.items);
+      const map = new Map();
+      const dx = at ? at.x - box.x - box.w / 2 : d;
+      const dy = at ? at.y - box.y - box.h / 2 : d;
       for(const a of App.clip.assets) if(!Board.asset(b, a.id)) b.assets.push(a);
       let z = Board.top(b);
       for(const src of App.clip.items) {
@@ -165,16 +180,33 @@ class App {
       }
       const added = b.items.filter(it => [...map.values()].includes(it.id));
       for(const it of added) {
-        if(Board.isLine(it)) { it.from = map.get(it.from) ?? null; it.to = map.get(it.to) ?? null; }
+        if(Board.isLine(it)) {
+          it.from = map.get(it.from) ?? null;
+          it.to = map.get(it.to) ?? null;
+        }
         if(it.kind === 'group') it.items = (it.items ?? []).map(id => map.get(id)).filter(Boolean);
         else Board.setGroup(b, it.id, null);
       }
       Board.prune(b);
       Board.move(b, added.map(i => i.id), dx, dy);
-      for(const e of App.clip.edges) Board.edge(b, map.get(e.from), map.get(e.to), { label: e.label, color: e.color });
+      for(const e of App.clip.edges) {
+        Board.edge(b, map.get(e.from), map.get(e.to), { label: e.label, color: e.color });
+      }
       App.sel = new Set(added.map(i => i.id));
     });
-    App.clip.items.forEach(i => { i.x += d; i.y += d; if(Board.isLine(i)) { i.x1 += d; i.y1 += d; i.x2 += d; i.y2 += d; if(i.mx != null) { i.mx += d; i.my += d; } } });
+    App.clip.items.forEach(i => {
+      i.x += d;
+      i.y += d;
+      if(!Board.isLine(i)) return;
+      i.x1 += d;
+      i.y1 += d;
+      i.x2 += d;
+      i.y2 += d;
+      if(i.mx != null) {
+        i.mx += d;
+        i.my += d;
+      }
+    });
   }
 
   static duplicate() {
@@ -183,7 +215,9 @@ class App {
 
   static remove() {
     if(App.edgeSel) {
-      App.change(b => { b.edges = b.edges.filter(e => e.id !== App.edgeSel); });
+      App.change(b => {
+        b.edges = b.edges.filter(e => e.id !== App.edgeSel);
+      });
       App.edgeSel = 0;
       App.render();
       return;

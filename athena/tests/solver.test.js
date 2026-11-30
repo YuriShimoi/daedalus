@@ -97,8 +97,11 @@ test('time limit stops the search', () => {
 
 test('step() is incremental and reports progress', () => {
   const s = new Solver(sample('waves.toon'), { top: 3, mode: 'weighted' });
-  let p, guard = 0;
-  do { p = s.step(1); } while(!p.done && ++guard < 1e5);
+  let p;
+  let guard = 0;
+  do {
+    p = s.step(1);
+  } while(!p.done && ++guard < 1e5);
   assert.equal(p.done, true);
   assert.equal(s.result().status, 'solved');
 });

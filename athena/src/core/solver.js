@@ -9,7 +9,7 @@ DAE_CORE(DAE => {
       const a = this.#a;
       a.push({ item, prio });
       for(let i = a.length - 1; i > 0;) {
-        const p = (i - 1) >> 1;
+        const p = Math.floor((i - 1) / 2);
         if(a[p].prio >= a[i].prio) break;
         [a[p], a[i]] = [a[i], a[p]];
         i = p;
@@ -22,7 +22,8 @@ DAE_CORE(DAE => {
       if(a.length) {
         a[0] = last;
         for(let i = 0; ;) {
-          const l = 2 * i + 1, r = l + 1;
+          const l = 2 * i + 1;
+          const r = l + 1;
           let m = i;
           if(l < a.length && a[l].prio > a[m].prio) m = l;
           if(r < a.length && a[r].prio > a[m].prio) m = r;
@@ -105,7 +106,13 @@ DAE_CORE(DAE => {
       this.ms += Date.now() - t0;
       if(!this.heap.size) this.done = true;
       if(this.firstOnly && this.routes.length) this.limitHit = false;
-      return { done: this.done, states: this.states, ms: this.ms, found: this.routes.length, best: this.routes[0]?.score };
+      return {
+        done: this.done,
+        states: this.states,
+        ms: this.ms,
+        found: this.routes.length,
+        best: this.routes[0]?.score
+      };
     }
 
     #add(node) {
@@ -123,7 +130,8 @@ DAE_CORE(DAE => {
       if(this.seen.has(full)) return;
       const list = this.front.get(core) ?? [];
       if(list.some(([hp, st]) => hp >= s.hp && st <= s.steps)) return;
-      this.front.set(core, [...list.filter(([hp, st]) => !(s.hp >= hp && s.steps <= st)), [s.hp, s.steps]]);
+      const kept = list.filter(([hp, st]) => !(s.hp >= hp && s.steps <= st));
+      this.front.set(core, [...kept, [s.hp, s.steps]]);
       this.seen.add(full);
       this.states++;
       if(s.won) return this.#record(node);
@@ -143,7 +151,10 @@ DAE_CORE(DAE => {
       const st = DAE.Effects.player(this.ctx, s);
       this.routes.push({
         sig, steps, score, hp: s.hp, maxhp: st.maxhp, str: st.str, def: st.def,
-        moves: s.steps, kills: Object.keys(s.dead_).length, items: s.seen.length, cleared: this.#cleared(s),
+        moves: s.steps,
+        kills: Object.keys(s.dead_).length,
+        items: s.seen.length,
+        cleared: this.#cleared(s),
       });
       this.routes.sort((a, b) => b.score - a.score || a.steps.length - b.steps.length);
       this.routes.length = Math.min(this.routes.length, this.top);
@@ -151,8 +162,9 @@ DAE_CORE(DAE => {
     }
 
     result() {
-      const status = this.routes.length ? (this.limitHit && this.heap.size ? 'partial' : 'solved')
-        : this.limitHit ? 'limit' : 'unsolvable';
+      let status = 'unsolvable';
+      if(this.routes.length) status = this.limitHit && this.heap.size ? 'partial' : 'solved';
+      else if(this.limitHit) status = 'limit';
       return {
         status, label: Solver.LABELS[status], mode: this.mode, states: this.states, ms: this.ms,
         routes: this.routes.map(({ sig, ...r }) => r),
@@ -169,7 +181,9 @@ DAE_CORE(DAE => {
       if(this.mode !== 'weighted') return s.hp - s.steps * 0.001;
       const { ix } = this.ctx;
       const w = this.model.score.w;
-      let items = 0, kills = 0, rooms = 0;
+      let items = 0;
+      let kills = 0;
+      let rooms = 0;
       for(const id of s.seen) items += ix.items.get(id)?.weight ?? 1;
       for(const type of Object.values(s.dead_)) kills += ix.enemies.get(type)?.weight ?? 1;
       for(const id in s.visits) {
@@ -186,19 +200,30 @@ DAE_CORE(DAE => {
      * going and the best routes win by score, not by this order.
      */
     #priority(s) {
-      const progress = 6 * (s.opened.length + s.looted.length) + 2 * s.seen.length + Object.keys(s.dead_).length;
+      const unlocked = s.opened.length + s.looted.length;
+      const progress = 6 * unlocked + 2 * s.seen.length + Object.keys(s.dead_).length;
       return progress + 0.2 * this.#score(s) - 1.5 * (this.dist.get(s.room) ?? 50);
     }
 
     /** Graph distance to the nearest exit, ignoring locks (the stage A heuristic). */
     #exitDistances() {
       const back = new Map();
-      for(const [from, edges] of this.ctx.adj) for(const { to } of edges) (back.get(to) ?? back.set(to, []).get(to)).push(from);
+      for(const [from, edges] of this.ctx.adj) {
+        for(const { to } of edges) {
+          const list = back.get(to) ?? back.set(to, []).get(to);
+          list.push(from);
+        }
+      }
       const dist = new Map([...this.ctx.exits].map(r => [r, 0]));
       const queue = [...this.ctx.exits];
       while(queue.length) {
         const r = queue.shift();
-        for(const p of back.get(r) ?? []) if(!dist.has(p)) { dist.set(p, dist.get(r) + 1); queue.push(p); }
+        for(const p of back.get(r) ?? []) {
+          if(!dist.has(p)) {
+            dist.set(p, dist.get(r) + 1);
+            queue.push(p);
+          }
+        }
       }
       return dist;
     }
@@ -219,15 +244,23 @@ DAE_CORE(DAE => {
         const d0 = this.dist.get(node.s.room) ?? 50;
         const walks = this.#walks(node.s).map(path => {
           const end = path[path.length - 1];
-          return { path, pre: (d0 - (this.dist.get(end) ?? 50)) * 1.5 - path.length + this.rng.next() * 3 + (this.ctx.exits.has(end) ? 100 : 0) };
+          const closer = (d0 - (this.dist.get(end) ?? 50)) * 1.5 - path.length;
+          const noise = this.rng.next() * 3;
+          const pre = closer + noise + (this.ctx.exits.has(end) ? 100 : 0);
+          return { path, pre };
         }).sort((a, b) => b.pre - a.pre);
         for(const { path, pre } of walks) {
           if(options.length >= 4) break;
           let child;
-          try { child = this.#settleFight(this.#normalize(this.#apply(node, path.map(to => ({ a: 'move', to }))))); }
+          try {
+            const moves = path.map(to => ({ a: 'move', to }));
+            child = this.#settleFight(this.#normalize(this.#apply(node, moves)));
+          }
           catch { continue; }
-          if(!child || child.s.dead || Object.values(child.s.visits).some(v => v > this.maxVisits)) continue;
-          const gain = this.#priority(child.s) - this.#priority(node.s) + (child.s.hp - node.s.hp) * 0.6;
+          const overVisited = child && Object.values(child.s.visits).some(v => v > this.maxVisits);
+          if(!child || child.s.dead || overVisited) continue;
+          const hpGain = (child.s.hp - node.s.hp) * 0.6;
+          const gain = this.#priority(child.s) - this.#priority(node.s) + hpGain;
           options.push({ child, value: child.s.won ? 1e9 : gain + pre });
         }
         this.lastRoll = node;
@@ -246,8 +279,11 @@ DAE_CORE(DAE => {
       const { Rules, Effects } = DAE;
       for(let guard = 0; guard < 20; guard++) {
         const low = node.s.hp < Effects.player(this.ctx, node.s).maxhp / 2;
-        const a = Rules.actions(this.model, node.s).find(x => x.a === 'craft' || x.a === 'open'
-          || (x.a === 'equip' && this.#improves(node.s, x)) || (low && x.a === 'use' && this.ctx.ix.items.get(x.item).heal));
+        const a = Rules.actions(this.model, node.s).find(x => {
+          if(x.a === 'craft' || x.a === 'open') return true;
+          if(x.a === 'equip' && this.#improves(node.s, x)) return true;
+          return low && x.a === 'use' && this.ctx.ix.items.get(x.item).heal;
+        });
         if(!a) break;
         node = this.#normalize(this.#apply(node, [a]));
       }
@@ -267,8 +303,12 @@ DAE_CORE(DAE => {
         }
         // the plain fight dies: try the prep choices (counters first, then heals, buffs, gear)
         const st = Effects.player(this.ctx, s);
-        const rank = a => a.a === 'use' && this.ctx.ix.items.get(a.item).delFx.length ? 0
-          : a.a === 'use' && this.ctx.ix.items.get(a.item).heal && s.hp < st.maxhp ? 1 : 2;
+        const rank = a => {
+          const t = a.a === 'use' ? this.ctx.ix.items.get(a.item) : null;
+          if(t && t.delFx.length) return 0;
+          if(t && t.heal && s.hp < st.maxhp) return 1;
+          return 2;
+        };
         const pick = options.filter(a => a.a !== 'fight').sort((a, b) => rank(a) - rank(b))[0];
         if(!pick) return null;
         node = this.#apply(node, [pick]);
@@ -309,7 +349,9 @@ DAE_CORE(DAE => {
         const item = s.floor[s.room]?.[0];
         const chest = this.ctx.ix.rooms.get(s.room).chests
           .find(c => !s.looted.includes(c) && Rules.freeLock(s, c, this.ctx.ix.chests.get(c).lock));
-        const a = item ? { a: 'take', item: item.id } : chest ? { a: 'open', chest } : null;
+        let a = null;
+        if(item) a = { a: 'take', item: item.id };
+        else if(chest) a = { a: 'open', chest };
         if(!a) break;
         s = Rules.apply(this.model, s, a).state;
         acts.push(Rules.actionStr(a));
@@ -321,7 +363,9 @@ DAE_CORE(DAE => {
       const out = [];
       const s = node.s;
       const push = actions => {
-        try { out.push(this.#normalize(this.#apply(node, actions))); }
+        try {
+          out.push(this.#normalize(this.#apply(node, actions)));
+        }
         catch { /* illegal in this state */ }
       };
       if(s.fight) {
@@ -344,12 +388,15 @@ DAE_CORE(DAE => {
         if(a.a === 'use') {
           const t = ix.items.get(a.item);
           if(t.target === 'self') {
-            const buff = t.addFx.some(id => !s.fx.some(f => f.id === id)) || t.delFx.some(id => s.fx.some(f => f.id === id));
+            const missing = t.addFx.some(id => !s.fx.some(f => f.id === id));
+            const buff = missing || t.delFx.some(id => s.fx.some(f => f.id === id));
             if((t.heal && s.hp < st.maxhp) || buff) out.push(a);
           }
           else {
             const hit = a.target ? foes.filter(f => f.iid === a.target) : foes;
-            if(hit.some(f => t.delFx.some(id => f.fx.includes(id)) || t.addFx.some(id => !f.fx.includes(id)))) out.push(a);
+            const matters = f => t.delFx.some(id => f.fx.includes(id))
+              || t.addFx.some(id => !f.fx.includes(id));
+            if(hit.some(matters)) out.push(a);
           }
         }
         else if(a.a === 'equip' && this.#improves(s, a)) out.push(a);
@@ -362,7 +409,10 @@ DAE_CORE(DAE => {
       try {
         const before = Effects.player(this.ctx, s);
         const after = Effects.player(this.ctx, Rules.apply(this.model, s, a).state);
-        return after.str > before.str || after.def > before.def || after.maxhp > before.maxhp || after.invuln > before.invuln;
+        return after.str > before.str
+          || after.def > before.def
+          || after.maxhp > before.maxhp
+          || after.invuln > before.invuln;
       }
       catch { return false; }
     }
@@ -375,13 +425,22 @@ DAE_CORE(DAE => {
       const out = [];
       for(const a of Rules.actions(this.model, s)) {
         switch(a.a) {
-          case 'craft': out.push(a); break;
-          case 'open': out.push(a); break;
-          case 'take': if(!this.model.player.inventory) out.push(a); break;
-          case 'equip': if(this.#improves(s, a) || ix.items.get(a.item).addFx.length) out.push(a); break;
+          case 'craft':
+            out.push(a);
+            break;
+          case 'open':
+            out.push(a);
+            break;
+          case 'take':
+            if(!this.model.player.inventory) out.push(a);
+            break;
+          case 'equip':
+            if(this.#improves(s, a) || ix.items.get(a.item).addFx.length) out.push(a);
+            break;
           case 'use': {
             const t = ix.items.get(a.item);
-            if((t.heal && s.hp < st.maxhp) || t.addFx.some(id => !s.fx.some(f => f.id === id))) out.push(a);
+            const buff = t.addFx.some(id => !s.fx.some(f => f.id === id));
+            if((t.heal && s.hp < st.maxhp) || buff) out.push(a);
             break;
           }
         }
@@ -393,12 +452,22 @@ DAE_CORE(DAE => {
     #walks(s) {
       const { Rules } = DAE;
       const { ix, adj, evByRoom } = this.ctx;
-      const quiet = id => !s.foes[id] && !(evByRoom.get(id) ?? []).some(e => !(e.once && s.fired.includes(e.id)));
+      const pending = e => !(e.once && s.fired.includes(e.id));
+      const quiet = id => !s.foes[id] && !(evByRoom.get(id) ?? []).some(pending);
+      const closedLock = ({ g }) => g.lock.length
+        && !s.opened.includes(g.id)
+        && Rules.lockOk(this.ctx, s, g.id, g.lock);
       const interesting = id => {
         const r = ix.rooms.get(id);
-        return !quiet(id) || this.ctx.exits.has(id) || s.floor[id]?.length || r.builders.length
-          || r.chests.some(c => !s.looted.includes(c)) || (r.weight > 0 && !s.visits[id]) || r.mark !== 'none' && !s.visits[id]
-          || (adj.get(id) ?? []).some(({ g }) => g.lock.length && !s.opened.includes(g.id) && Rules.lockOk(this.ctx, s, g.id, g.lock));
+        const unvisited = !s.visits[id];
+        return !quiet(id)
+          || this.ctx.exits.has(id)
+          || s.floor[id]?.length
+          || r.builders.length
+          || r.chests.some(c => !s.looted.includes(c))
+          || (r.weight > 0 && unvisited)
+          || r.mark !== 'none' && unvisited
+          || (adj.get(id) ?? []).some(closedLock);
       };
       const paths = [];
       const seen = new Set([s.room]);
@@ -413,7 +482,8 @@ DAE_CORE(DAE => {
           const next = [...path, to];
           const free = Rules.freeLock(s, g.id, g.lock);
           if(interesting(to) || !free) paths.push(next);
-          if(free && quiet(to) && !(exitEnds && this.ctx.exits.has(to))) queue.push({ room: to, path: next });
+          const blocksWalk = exitEnds && this.ctx.exits.has(to);
+          if(free && quiet(to) && !blocksWalk) queue.push({ room: to, path: next });
         }
       }
       return paths;
@@ -453,7 +523,9 @@ DAE_CORE(DAE => {
    * or a chunked main-thread loop if workers fail. @returns {{stop: Function}}
    */
   Solver.start = (model, opts, { onProgress = () => {}, onDone = () => {} } = {}) => {
-    let worker = null, fallback = null, finished = false;
+    let worker = null;
+    let fallback = null;
+    let finished = false;
     const done = result => {
       if(finished) return;
       finished = true;
@@ -477,7 +549,10 @@ DAE_CORE(DAE => {
     };
     try {
       worker = globalThis.DAE_CORE.worker(WORKER_MAIN);
-      worker.onmessage = e => e.data.type === 'done' ? done(e.data.result) : onProgress(e.data.progress);
+      worker.onmessage = e => {
+        if(e.data.type === 'done') done(e.data.result);
+        else onProgress(e.data.progress);
+      };
       worker.onerror = e => {
         e.preventDefault?.();
         if(!finished) runHere();

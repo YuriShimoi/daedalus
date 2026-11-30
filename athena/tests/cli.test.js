@@ -9,8 +9,13 @@ const cli = path.join(__dirname, '..', 'cli.js');
 const S = f => path.join(__dirname, '..', 'samples', f);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'athena-'));
 const run = (...args) => {
-  try { return { code: 0, out: execFileSync('node', [cli, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; }
-  catch(e) { return { code: e.status, out: e.stdout + e.stderr }; }
+  try {
+    const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+    return { code: 0, out: execFileSync('node', [cli, ...args], options) };
+  }
+  catch(e) {
+    return { code: e.status, out: e.stdout + e.stderr };
+  }
 };
 
 test('check exit codes: 0 enemy-free, 3 needs combat, 2 unsolvable', () => {
@@ -55,11 +60,19 @@ test('edit: add, set, link, remove; layout writes positions; render uses them', 
   const { Model } = require('./load.js');
   const m = Model.parse(fs.readFileSync(e, 'utf8'));
   assert.equal(m.rooms.find(r => r.id === 'r9').weight, 2);
-  assert.deepEqual(m.passages.at(-1), { id: m.passages.at(-1).id, a: 'r3', b: 'r9', dir: 'a>b', lock: [{ t: 'key', v: 'red' }] });
+  const link = m.passages.at(-1);
+  assert.deepEqual(link, {
+    id: link.id,
+    a: 'r3',
+    b: 'r9',
+    dir: 'a>b',
+    lock: [{ t: 'key', v: 'red' }]
+  });
   assert.equal(m.items.find(t => t.id === 'potion').heal, 12);
   assert.equal(m.player.hp, 40);
   const gone = Model.parse(run('edit', e, 'remove rooms r9').out);
-  assert.equal(gone.rooms.some(r => r.id === 'r9') || gone.passages.some(g => g.b === 'r9'), false, 'room and its passages removed');
+  const stillThere = gone.rooms.some(r => r.id === 'r9') || gone.passages.some(g => g.b === 'r9');
+  assert.equal(stillThere, false, 'room and its passages removed');
   assert.equal(run('edit', e, 'set rooms nope weight=1').code, 1);
   assert.equal(run('edit', e, 'fly away').code, 1);
 

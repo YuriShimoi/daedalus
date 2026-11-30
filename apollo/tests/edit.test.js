@@ -8,9 +8,16 @@ const Edit = require('../src/cli/edit.js');
 const { Project, Toon } = require('./load.js');
 
 const quiet = fn => {
-  const log = console.log, err = console.error;
+  const log = console.log;
+  const err = console.error;
   console.log = console.error = () => {};
-  try { return fn(); } finally { console.log = log; console.error = err; }
+  try {
+    return fn();
+  }
+  finally {
+    console.log = log;
+    console.error = err;
+  }
 };
 
 test('words keep quoted text together', () => {
@@ -38,8 +45,13 @@ test('song, tracks and patterns', () => {
 test('notes: melodic names, drum rows and step ranges', () => {
   const p = Project.create();
   Edit.apply(p, ['notes set Lead:1 C4:0:4 Eb4:4:2:0.5:-10 G4:8:20', 'notes set Drums:1 kick:0-15/4 snare:4,12:1']);
-  const lead = p.patterns.find(x => x.track === 1), drums = p.patterns.find(x => x.track === 3);
-  assert.deepStrictEqual(lead.notes.map(n => [n.step, n.len, n.pitch]), [[0, 4, 60], [4, 2, 63], [8, 8, 67]]);   // length cut at the pattern end
+  const lead = p.patterns.find(x => x.track === 1);
+  const drums = p.patterns.find(x => x.track === 3);
+  // length cut at the pattern end
+  assert.deepStrictEqual(
+    lead.notes.map(n => [n.step, n.len, n.pitch]),
+    [[0, 4, 60], [4, 2, 63], [8, 8, 67]],
+  );
   assert.strictEqual(lead.notes[1].cents, -10);
   assert.strictEqual(drums.notes.length, 6);
   assert.ok(drums.notes.some(n => n.pitch === 1 && n.step === 12 && n.vel === 1));
@@ -53,7 +65,8 @@ test('notes: melodic names, drum rows and step ranges', () => {
 test('clips: long patterns placed once per length, 0 clears, removal clears clips', () => {
   const p = Project.create();
   Edit.apply(p, ['pattern add Lead bars=2', 'clip Lead 1-6 :2', 'clip Drums 3 0']);
-  const lead = p.tracks[0], pid = p.patterns.filter(x => x.track === 1)[1].id;
+  const lead = p.tracks[0];
+  const pid = p.patterns.filter(x => x.track === 1)[1].id;
   assert.deepStrictEqual(lead.clips.slice(0, 7), [pid, 0, pid, 0, pid, 0, 0]);
   assert.strictEqual(p.tracks[2].clips[2], 0);
   Edit.apply(p, [`pattern remove ${pid}`]);
@@ -92,7 +105,9 @@ test('sounds, mixes and sets', () => {
 
 test('cli: new, edit, extract / apply, code / paste, convert round trip', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apollo-edit-'));
-  const f = path.join(dir, 'p.toon'), pre = path.join(dir, 'pre.toon'), kit = path.join(dir, 'kit.toon');
+  const f = path.join(dir, 'p.toon');
+  const pre = path.join(dir, 'pre.toon');
+  const kit = path.join(dir, 'kit.toon');
   assert.strictEqual(quiet(() => main(['new', '--bpm', '90', '--empty', '-o', f])), 0);
   assert.strictEqual(quiet(() => main(['edit', f, 'track add drum', 'track set Lead engine=pluck preset=nylon', 'sfx add pickup seed=2'])), 0);
   let p = Project.parse(fs.readFileSync(f, 'utf8'));
@@ -113,7 +128,12 @@ test('cli: new, edit, extract / apply, code / paste, convert round trip', () => 
   let code = '';
   const log = console.log;
   console.log = x => { code = x; };
-  try { main(['code', f, '--name', 'pickup_01']); } finally { console.log = log; }
+  try {
+    main(['code', f, '--name', 'pickup_01']);
+  }
+  finally {
+    console.log = log;
+  }
   assert.ok(code.startsWith('apollo-sfx:'));
   assert.strictEqual(quiet(() => main(['edit', f, `sfx paste ${code} name=copy`])), 0);
   p = Project.parse(fs.readFileSync(f, 'utf8'));

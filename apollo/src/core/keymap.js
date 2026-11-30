@@ -8,8 +8,20 @@ DAE_CORE(DAE => {
   const ONE_ROW = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ',
     'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon', 'Quote'];
 
-  const LABELS = { Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Minus: '-', Equal: '=',
-    BracketLeft: '[', BracketRight: ']', Backslash: '\\', Backquote: '`', Space: '␣' };
+  const LABELS = {
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Semicolon: ';',
+    Quote: "'",
+    Minus: '-',
+    Equal: '=',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Backslash: '\\',
+    Backquote: '`',
+    Space: '␣',
+  };
 
   class Keymap {
     static BUILTIN = ['FL style', 'One row'];
@@ -46,7 +58,10 @@ DAE_CORE(DAE => {
     }
 
     static equal(tpl) {
-      for(const k of tpl.keys) { k.cents = 0; k.hz = 0; }
+      for(const k of tpl.keys) {
+        k.cents = 0;
+        k.hz = 0;
+      }
     }
 
     /** 5-limit just intonation around a root pitch class. */
@@ -62,8 +77,16 @@ DAE_CORE(DAE => {
       const base = Keymap.make(t?.name === 'One row' ? 'One row' : 'FL style', t?.root ?? 48);
       if(!t || !Array.isArray(t.keys)) return base;
       return {
-        name: String(t.name ?? 'custom'), root: Number(t.root ?? 48), octDown: t.octDown ?? base.octDown, octUp: t.octUp ?? base.octUp,
-        keys: t.keys.map((k, i) => ({ code: k.code ?? '', note: Number(k.note ?? base.root + i), cents: Number(k.cents ?? 0), hz: Number(k.hz ?? 0) })),
+        name: String(t.name ?? 'custom'),
+        root: Number(t.root ?? 48),
+        octDown: t.octDown ?? base.octDown,
+        octUp: t.octUp ?? base.octUp,
+        keys: t.keys.map((k, i) => ({
+          code: k.code ?? '',
+          note: Number(k.note ?? base.root + i),
+          cents: Number(k.cents ?? 0),
+          hz: Number(k.hz ?? 0),
+        })),
       };
     }
   }

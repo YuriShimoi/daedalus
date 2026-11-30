@@ -79,7 +79,8 @@ class Playback {
     const I = DAE.Icons.html;
     const $s = SolverPanel.$side;
     if(!$s.querySelector('#pb-range')) {
-      $s.innerHTML = `<div class="section">Playback <button class="sec-btn" id="pb-leave" title="Leave the route view (Esc)">${I('stop')} Leave</button></div>
+      const leave = `<button class="sec-btn" id="pb-leave" title="Leave the route view (Esc)">${I('stop')} Leave</button>`;
+      $s.innerHTML = `<div class="section">Playback ${leave}</div>
         <div class="slider">
           <button id="pb-prev" title="Previous step">${I('backward-step')}</button>
           <button id="pb-play"></button>
@@ -88,11 +89,20 @@ class Playback {
           <span class="progress" id="pb-progress"></span>
         </div>
         <div id="pb-body"></div>`;
-      $s.querySelector('#pb-prev').onclick = () => { Playback.#pause(); Playback.go(Playback.index - 1); };
-      $s.querySelector('#pb-next').onclick = () => { Playback.#pause(); Playback.go(Playback.index + 1); };
+      $s.querySelector('#pb-prev').onclick = () => {
+        Playback.#pause();
+        Playback.go(Playback.index - 1);
+      };
+      $s.querySelector('#pb-next').onclick = () => {
+        Playback.#pause();
+        Playback.go(Playback.index + 1);
+      };
       $s.querySelector('#pb-play').onclick = () => Playback.#play();
       $s.querySelector('#pb-leave').onclick = () => SolverPanel.leave();
-      $s.querySelector('#pb-range').oninput = e => { Playback.#pause(); Playback.go(+e.target.value); };
+      $s.querySelector('#pb-range').oninput = e => {
+        Playback.#pause();
+        Playback.go(+e.target.value);
+      };
     }
     const n = Playback.states.length - 1;
     const i = Playback.index;
@@ -103,23 +113,46 @@ class Playback {
     $r.style.setProperty('--p', n ? i / n : 0);   // 0..1, as shared/ui.js sets it
     $s.querySelector('#pb-progress').textContent = `${i}/${n}`;
     Playback.#playIcon();
+    let logText = 'start';
+    if(cur) {
+      const step = `<span class="cur">${i}. ${Tables.esc(cur.step)}</span>`;
+      logText = step + cur.log.map(l => '\n   ' + Tables.esc(l)).join('');
+    }
+    let errorText = '';
+    if(Playback.error) errorText = `\n<span class="chip bad">${Tables.esc(Playback.error)}</span>`;
     $s.querySelector('#pb-body').innerHTML = `${Playback.statsCard(Playback.states[i])}
-      <div class="log">${cur ? `<span class="cur">${i}. ${Tables.esc(cur.step)}</span>${cur.log.map(l => '\n   ' + Tables.esc(l)).join('')}` : 'start'}${Playback.error ? `\n<span class="chip bad">${Tables.esc(Playback.error)}</span>` : ''}</div>`;
+      <div class="log">${logText}${errorText}</div>`;
   }
 
   /** HP, STR, DEF, slots, bag and effects at a state. */
   static statsCard(s) {
     const st = DAE.Effects.player(DAE.Rules.ctx(App.model), s);
-    const slots = Object.entries(s.slots).map(([k, e]) => `${Tables.esc(k)}: <b>${e ? Tables.itemIcon(e.id) + Tables.esc(e.id) + (e.u !== null ? ` (${e.u})` : '') : '—'}</b>`).join(' · ');
-    const bag = s.bag.map(e => Tables.itemIcon(e.id) + Tables.esc(e.id) + (e.u !== null && e.u > 1 ? `×${e.u}` : '')).join(', ');
-    const status = s.dead ? '<span class="chip bad">dead</span>' : s.won ? '<span class="chip good">exit reached</span>'
-      : s.fight ? `<span class="chip warn">fight · wave ${s.fight.wave}</span>` : '';
+    const slotText = ([k, e]) => {
+      let held = '—';
+      if(e) held = Tables.itemIcon(e.id) + Tables.esc(e.id) + (e.u !== null ? ` (${e.u})` : '');
+      return `${Tables.esc(k)}: <b>${held}</b>`;
+    };
+    const slots = Object.entries(s.slots).map(slotText).join(' · ');
+    const bagText = e => {
+      const uses = e.u !== null && e.u > 1 ? `×${e.u}` : '';
+      return Tables.itemIcon(e.id) + Tables.esc(e.id) + uses;
+    };
+    const bag = s.bag.map(bagText).join(', ');
+    let status = '';
+    if(s.dead) status = '<span class="chip bad">dead</span>';
+    else if(s.won) status = '<span class="chip good">exit reached</span>';
+    else if(s.fight) status = `<span class="chip warn">fight · wave ${s.fight.wave}</span>`;
+    const room = `<span class="k">room</span><span>${Tables.esc(s.room)}</span>`;
+    const hp = `<span class="k">hp</span><span>${s.hp}/${st.maxhp}</span>`;
+    const str = `<span class="k">str</span><span>${st.str}</span>`;
+    const def = `<span class="k">def</span><span>${st.def}${st.invuln ? ' ✦' : ''}</span>`;
+    const fxText = f => `${Tables.esc(f.id)}${f.t !== 'perm' ? ` (${f.t})` : ''}`;
     return `<div class="stats">
-        <span class="k">room</span><span>${Tables.esc(s.room)}</span><span class="k">hp</span><span>${s.hp}/${st.maxhp}</span>
-        <span class="k">str</span><span>${st.str}</span><span class="k">def</span><span>${st.def}${st.invuln ? ' ✦' : ''}</span>
+        ${room}${hp}
+        ${str}${def}
       </div>
       <div class="kv">${status} ${slots || '<span class="muted">no slots</span>'}</div>
       ${App.model.player.inventory ? `<div class="kv">bag: <b>${bag || '—'}</b></div>` : ''}
-      <div class="kv">effects: <b>${s.fx.map(f => `${Tables.esc(f.id)}${f.t !== 'perm' ? ` (${f.t})` : ''}`).join(', ') || '—'}</b></div>`;
+      <div class="kv">effects: <b>${s.fx.map(fxText).join(', ') || '—'}</b></div>`;
   }
 }

@@ -73,24 +73,37 @@ class Play {
     App.route = Play.#steps();
     App.render();
     const acts = DAE.Rules.actions(App.model, s);
-    const cls = a => a.a === 'fight' ? 'fight' : a.a === 'move' ? 'go' : '';
+    const cls = a => {
+      if(a.a === 'fight') return 'fight';
+      if(a.a === 'move') return 'go';
+      return '';
+    };
     const recent = Play.stack.slice(-6).map((x, k, all) => {
       const n = Play.stack.length - all.length + k;
       return `${x.step ? `<span class="cur">${n}. ${Tables.esc(x.step)}</span>` : ''}${x.log.map(l => '\n   ' + Tables.esc(l)).join('')}`;
     }).join('\n');
     const $s = SolverPanel.$side;
+    const saveClass = s.won ? 'class="primary"' : '';
+    let phase = 'Actions';
+    if(s.fight) phase = s.fight.turn ? 'Between turns' : `Prep before wave ${s.fight.wave}`;
+    const actionButtons = acts
+      .map((a, i) => `<button class="${cls(a)}" data-a="${i}">${Tables.esc(DAE.Rules.actionStr(a))}</button>`)
+      .join('') || '<span class="muted">No actions left.</span>';
     $s.innerHTML = `<div class="section">Play</div>
       <div class="dock-row">
         <button id="pl-back" title="Undo (Ctrl+Z)">${I('rotate-left')} Back</button>
-        <button id="pl-save" ${s.won ? 'class="primary"' : ''} title="Add this run to the map's solutions">${I('floppy-disk')} Save as route</button>
+        <button id="pl-save" ${saveClass}
+          title="Add this run to the map's solutions">${I('floppy-disk')} Save as route</button>
         <button id="pl-stop">${I('stop')} Leave</button>
       </div>
       ${Playback.statsCard(s)}
-      <div class="section">${s.fight ? (s.fight.turn ? 'Between turns' : `Prep before wave ${s.fight.wave}`) : 'Actions'}</div>
-      <div class="actions">${acts.map((a, i) => `<button class="${cls(a)}" data-a="${i}">${Tables.esc(DAE.Rules.actionStr(a))}</button>`).join('') || '<span class="muted">No actions left.</span>'}</div>
+      <div class="section">${phase}</div>
+      <div class="actions">${actionButtons}</div>
       <div class="section">Log</div>
       <div class="log">${recent}</div>`;
-    $s.querySelectorAll('[data-a]').forEach($b => { $b.onclick = () => Play.act(acts[+$b.dataset.a]); });
+    $s.querySelectorAll('[data-a]').forEach($b => {
+      $b.onclick = () => Play.act(acts[+$b.dataset.a]);
+    });
     $s.querySelector('#pl-back').onclick = () => Play.back();
     $s.querySelector('#pl-stop').onclick = () => Play.stop();
     $s.querySelector('#pl-save').onclick = () => {

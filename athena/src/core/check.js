@@ -17,12 +17,16 @@ DAE_CORE(DAE => {
       const t0 = Date.now();
       const done = r => ({ ...r, label: Check.LABELS[r.verdict], ms: Date.now() - t0 });
       const ctx = DAE.Rules.ctx(model);
-      if(!ctx.entry || !ctx.exits.size) return done({ verdict: 'no-path', blockers: [], msg: 'no entry or no exit room' });
+      if(!ctx.entry || !ctx.exits.size) {
+        return done({ verdict: 'no-path', blockers: [], msg: 'no entry or no exit room' });
+      }
 
       const linked = DAE.Validate.reach(model, ctx.entry);
       const missing = [...ctx.exits, ...ctx.required].filter(r => !linked.has(r));
-      if(![...ctx.exits].some(r => linked.has(r)) || ctx.required.some(r => !linked.has(r)))
-        return done({ verdict: 'no-path', blockers: missing.map(r => ({ id: r, need: ['link'] })) });
+      if(![...ctx.exits].some(r => linked.has(r)) || ctx.required.some(r => !linked.has(r))) {
+        const blockers = missing.map(r => ({ id: r, need: ['link'] }));
+        return done({ verdict: 'no-path', blockers });
+      }
 
       const fp = Check.optimistic(model);
       if(!fp.ok) return done({ verdict: 'locks', blockers: fp.blockers, reach: [...fp.reach] });
@@ -30,9 +34,15 @@ DAE_CORE(DAE => {
       const calm = Check.peaceful(model, maxStates);
       if(calm.route) return done({ verdict: 'no-enemies', route: calm.route, states: calm.states });
       // no enemy can ever exist: the exhaustive search was the real game
-      const foeless = model.rooms.every(r => !r.enemies.length) && model.events.every(e => e.do.every(a => a.op !== 'spawn'));
+      const noSpawns = model.events.every(e => e.do.every(a => a.op !== 'spawn'));
+      const foeless = model.rooms.every(r => !r.enemies.length) && noSpawns;
       if(foeless && !calm.truncated) return done({ verdict: 'no-route', states: calm.states });
-      return done({ verdict: 'combat', states: calm.states, truncated: calm.truncated, reach: [...fp.reach] });
+      return done({
+        verdict: 'combat',
+        states: calm.states,
+        truncated: calm.truncated,
+        reach: [...fp.reach]
+      });
     }
 
     /**
@@ -45,13 +55,22 @@ DAE_CORE(DAE => {
       const ix = ctx.ix;
       const reach = new Set([ctx.entry]);
       const have = new Set(model.player.start);
-      const opened = new Set(), looted = new Set(), fired = new Set();
-      const killed = new Set(), builders = new Set();
+      const opened = new Set();
+      const looted = new Set();
+      const fired = new Set();
+      const killed = new Set();
+      const builders = new Set();
       const spawned = new Map(); // room -> enemy types
       const keys = () => new Set([...have].map(id => ix.items.get(id)?.key).filter(Boolean));
-      const condOk = (c, colors) => c.t === 'key' ? colors.has(c.v) : c.t === 'item' ? have.has(c.v)
-        : c.t === 'kill' ? killed.has(c.v) || (spawned.has(c.v.split('.')[0]) && reach.has(c.v.split('.')[0]))
-        : c.t === 'stat';
+      const condOk = (c, colors) => {
+        if(c.t === 'key') return colors.has(c.v);
+        if(c.t === 'item') return have.has(c.v);
+        if(c.t === 'kill') {
+          const roomId = c.v.split('.')[0];
+          return killed.has(c.v) || (spawned.has(roomId) && reach.has(roomId));
+        }
+        return c.t === 'stat';
+      };
       const kill = (iid, type) => {
         killed.add(iid);
         killed.add(type);
@@ -71,7 +90,8 @@ DAE_CORE(DAE => {
           (spawned.get(id) ?? []).forEach(type => kill(`${id}.*`, type));
           for(const c of room.chests) {
             const chest = ix.chests.get(c);
-            if(chest && !looted.has(c) && (opened.has(c) || chest.lock.every(x => condOk(x, colors)))) {
+            const unlocked = chest && (opened.has(c) || chest.lock.every(x => condOk(x, colors)));
+            if(chest && !looted.has(c) && unlocked) {
               looted.add(c);
               chest.items.forEach(x => have.add(x));
             }
@@ -87,15 +107,18 @@ DAE_CORE(DAE => {
                 if(ix.enemies.has(a.v)) kill(a.v, a.v);
                 else {
                   const [room] = a.v.split('.');
-                  const f = Model.foes(ix.rooms.get(room) ?? { id: room, enemies: [] }).find(x => x.iid === a.v);
+                  const owner = ix.rooms.get(room) ?? { id: room, enemies: [] };
+                  const f = Model.foes(owner).find(x => x.iid === a.v);
                   if(f) kill(f.iid, f.type);
                 }
               }
             }
           }
         }
-        for(const r of model.recipes)
-          if((!r.builder || builders.has(r.builder)) && r.in.every(x => have.has(x))) have.add(r.out);
+        for(const r of model.recipes) {
+          const buildable = !r.builder || builders.has(r.builder);
+          if(buildable && r.in.every(x => have.has(x))) have.add(r.out);
+        }
         colors = keys();
         for(const id of [...reach]) {
           for(const { to, g } of ctx.adj.get(id) ?? []) {
@@ -110,11 +133,22 @@ DAE_CORE(DAE => {
       const blockers = [];
       if(!ok) {
         const colors = keys();
-        for(const id of reach) for(const { to, g } of ctx.adj.get(id) ?? [])
-          if(!reach.has(to) && !blockers.some(b => b.id === g.id))
-            blockers.push({ id: g.id, kind: 'passage', from: id, to, need: g.lock.filter(x => !condOk(x, colors)).map(Model.condStr) });
-        for(const id of reach) for(const c of ix.rooms.get(id).chests)
-          if(!looted.has(c)) blockers.push({ id: c, kind: 'chest', room: id, need: ix.chests.get(c).lock.filter(x => !condOk(x, colors)).map(Model.condStr) });
+        const missingOf = lock => lock.filter(x => !condOk(x, colors)).map(Model.condStr);
+        for(const id of reach) {
+          for(const { to, g } of ctx.adj.get(id) ?? []) {
+            if(!reach.has(to) && !blockers.some(b => b.id === g.id)) {
+              blockers.push({ id: g.id, kind: 'passage', from: id, to, need: missingOf(g.lock) });
+            }
+          }
+        }
+        for(const id of reach) {
+          for(const c of ix.rooms.get(id).chests) {
+            if(!looted.has(c)) {
+              const need = missingOf(ix.chests.get(c).lock);
+              blockers.push({ id: c, kind: 'chest', room: id, need });
+            }
+          }
+        }
       }
       return { ok, reach, have, blockers };
     }

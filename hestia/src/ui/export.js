@@ -3,11 +3,14 @@
 class Export {
   /** SVG markup of items (+ the links between them); widgets draw their current picture. */
   static build(items = App.selected.length ? App.selected : App.b.items) {
-    return DAE.Draw.board(App.b, items, { widget: (it, w, h) => Widgets.get(it.id)?.exportSvg?.(w, h) ?? '' });
+    const widget = (it, w, h) => Widgets.get(it.id)?.exportSvg?.(w, h) ?? '';
+    return DAE.Draw.board(App.b, items, { widget });
   }
 
   static #name(ext) {
-    return App.fileName.replace(/(\.hestia)?\.toon$/, '') + (App.sel.size ? '-selection' : '') + '.' + ext;
+    const base = App.fileName.replace(/(\.hestia)?\.toon$/, '');
+    const suffix = App.sel.size ? '-selection' : '';
+    return `${base}${suffix}.${ext}`;
   }
 
   static svg() {
@@ -15,11 +18,18 @@ class Export {
   }
 
   static async png(scale = 2) {
-    const svg = Export.build(), m = /width="(\d+)" height="(\d+)"/.exec(svg);
-    const W = Number(m[1]), H = Number(m[2]), k = Math.min(scale, 16000 / Math.max(W, H));
+    const svg = Export.build();
+    const m = /width="(\d+)" height="(\d+)"/.exec(svg);
+    const W = Number(m[1]);
+    const H = Number(m[2]);
+    const k = Math.min(scale, 16000 / Math.max(W, H));
     const img = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('could not draw the board')); img.src = url; });
+    await new Promise((ok, fail) => {
+      img.onload = ok;
+      img.onerror = () => fail(new Error('could not draw the board'));
+      img.src = url;
+    });
     const $c = document.createElement('canvas');
     $c.width = Math.round(W * k);
     $c.height = Math.round(H * k);

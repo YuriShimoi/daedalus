@@ -10,23 +10,57 @@ const RATE = 22050;
 const OUT = path.join(__dirname, '..', 'vendor', 'sounds');
 const FLUID = 'FluidR3_GM (Frank Wen), via gleitz/midi-js-soundfonts';
 const PACKS = [
-  { name: 'fluid-piano', title: 'Piano (FluidR3)', dir: 'piano', kind: 'melodic', secs: 1.8, credit: FLUID, license: 'CC-BY 3.0' },
-  { name: 'fluid-guitar', title: 'Acoustic guitar (FluidR3)', dir: 'guitar', kind: 'melodic', secs: 1.6, credit: FLUID, license: 'CC-BY 3.0' },
-  { name: 'fluid-epiano', title: 'E-piano (FluidR3)', dir: 'epiano', kind: 'melodic', secs: 1.6, credit: FLUID, license: 'CC-BY 3.0' },
-  { name: 'vcsl-kit', title: 'Drum kit (VCSL)', dir: 'kit', kind: 'kit', secs: 1.0, credit: 'Versilian Community Sample Library (sgossner/VCSL)', license: 'CC0',
-    long: { crash: 2.2, 'hat-open': 1.4 } },
+  {
+    name: 'fluid-piano',
+    title: 'Piano (FluidR3)',
+    dir: 'piano',
+    kind: 'melodic',
+    secs: 1.8,
+    credit: FLUID,
+    license: 'CC-BY 3.0',
+  },
+  {
+    name: 'fluid-guitar',
+    title: 'Acoustic guitar (FluidR3)',
+    dir: 'guitar',
+    kind: 'melodic',
+    secs: 1.6,
+    credit: FLUID,
+    license: 'CC-BY 3.0',
+  },
+  {
+    name: 'fluid-epiano',
+    title: 'E-piano (FluidR3)',
+    dir: 'epiano',
+    kind: 'melodic',
+    secs: 1.6,
+    credit: FLUID,
+    license: 'CC-BY 3.0',
+  },
+  {
+    name: 'vcsl-kit',
+    title: 'Drum kit (VCSL)',
+    dir: 'kit',
+    kind: 'kit',
+    secs: 1.0,
+    credit: 'Versilian Community Sample Library (sgossner/VCSL)',
+    license: 'CC0',
+    long: { crash: 2.2, 'hat-open': 1.4 },
+  },
 ];
 const NOTE = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 
 function decode(file) {
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+  const args = ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'];
+  const raw = execFileSync('ffmpeg', args, { maxBuffer: 256 * 1024 * 1024 });
   return new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
 }
 
 function shape(x, secs) {
   let start = x.findIndex(v => Math.abs(v) > 0.01);
   start = Math.max(0, (start < 0 ? 0 : start) - 32);
-  const len = Math.min(x.length - start, Math.round(secs * RATE)), fade = Math.round(0.25 * RATE);
+  const len = Math.min(x.length - start, Math.round(secs * RATE));
+  const fade = Math.round(0.25 * RATE);
   const out = x.slice(start, start + len);
   let peak = 0;
   for(const v of out) peak = Math.max(peak, Math.abs(v));
@@ -41,17 +75,27 @@ function mulaw(s) {
   if(x < 0) x = -x;
   x += 0x84;
   let exp = 7;
-  for(let mask = 0x4000; (x & mask) === 0 && exp > 0; exp--, mask >>= 1);
+  let mask = 0x4000;
+  while((x & mask) === 0 && exp > 0) {
+    exp--;
+    mask >>= 1;
+  }
   return ~(sign | (exp << 4) | ((x >> (exp + 3)) & 0x0F)) & 0xFF;
 }
 
 function main(src) {
-  if(!src) { console.error('usage: node tools/pack.js <source dir>'); return 1; }
+  if(!src) {
+    console.error('usage: node tools/pack.js <source dir>');
+    return 1;
+  }
   fs.mkdirSync(OUT, { recursive: true });
   for(const pk of PACKS) {
-    const files = fs.readdirSync(path.join(src, pk.dir)).filter(f => /\.(mp3|wav|ogg)$/i.test(f)).sort();
+    const files = fs.readdirSync(path.join(src, pk.dir))
+      .filter(f => /\.(mp3|wav|ogg)$/i.test(f))
+      .sort();
     const zones = files.map(f => {
-      const base = f.replace(/\.\w+$/, ''), zone = {};
+      const base = f.replace(/\.\w+$/, '');
+      const zone = {};
       if(pk.kind === 'kit') zone.row = base;
       else {
         const m = /^([A-G]b?)(-?\d)$/.exec(base);

@@ -12,12 +12,15 @@ class AudioKit {
   //#region [ Bytes ]
   static toB64(bytes) {
     let s = '';
-    for(let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    for(let i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
     return btoa(s);
   }
 
   static fromB64(b64) {
-    const s = atob(b64), out = new Uint8Array(s.length);
+    const s = atob(b64);
+    const out = new Uint8Array(s.length);
     for(let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
     return out;
   }
@@ -32,7 +35,9 @@ class AudioKit {
   static renderSong(p, opts) {
     const packs = {};
     for(const t of p.tracks) {
-      const name = t.kind === 'drum' ? (t.kit.mode === 'sample' ? t.kit.pack : null) : t.inst.engine === 'sample' ? t.inst.pack : null;
+      let name = null;
+      if(t.kind === 'drum') name = t.kit.mode === 'sample' ? t.kit.pack : null;
+      else if(t.inst.engine === 'sample') name = t.inst.pack;
       if(name && DAE.Samples.packs[name]) packs[name] = DAE.Samples.packs[name];
     }
     const main = DAE => {
@@ -46,8 +51,15 @@ class AudioKit {
     };
     return new Promise((ok, fail) => {
       const w = DAE_CORE.worker(main);
-      w.onmessage = e => { w.terminate(); e.data.error ? fail(new Error(e.data.error)) : ok(e.data); };
-      w.onerror = e => { w.terminate(); fail(new Error(e.message || 'render failed')); };
+      w.onmessage = e => {
+        w.terminate();
+        if(e.data.error) fail(new Error(e.data.error));
+        else ok(e.data);
+      };
+      w.onerror = e => {
+        w.terminate();
+        fail(new Error(e.message || 'render failed'));
+      };
       w.postMessage({ p, packs, opts });
     });
   }
@@ -61,11 +73,24 @@ class AudioKit {
    */
   static async encode(L, R, sr, loop = false) {
     if(sr === 48000 && await DAE.Opus.supported()) {
-      const pad = 1920, PL = new Float32Array(L.length + pad), PR = new Float32Array(R.length + pad);
-      PL.set(L); PR.set(R);
-      if(loop) for(let i = 0; i < pad; i++) { PL[L.length + i] = L[i % L.length]; PR[R.length + i] = R[i % R.length]; }
-      try { return { bytes: await DAE.Opus.encode([PL, PR]), mime: 'audio/ogg', samples: L.length }; }
-      catch(err) { console.warn('Opus encode failed, using WAV', err); }
+      const pad = 1920;
+      const PL = new Float32Array(L.length + pad);
+      const PR = new Float32Array(R.length + pad);
+      PL.set(L);
+      PR.set(R);
+      if(loop) {
+        for(let i = 0; i < pad; i++) {
+          PL[L.length + i] = L[i % L.length];
+          PR[R.length + i] = R[i % R.length];
+        }
+      }
+      try {
+        const bytes = await DAE.Opus.encode([PL, PR]);
+        return { bytes, mime: 'audio/ogg', samples: L.length };
+      }
+      catch(err) {
+        console.warn('Opus encode failed, using WAV', err);
+      }
     }
     return { bytes: DAE.Wav.encode([L, R], sr, 16), mime: 'audio/wav', samples: L.length };
   }
@@ -74,19 +99,33 @@ class AudioKit {
   static trim(buf, samples) {
     if(!samples || buf.length <= samples) return buf;
     const out = AudioKit.ctx.createBuffer(buf.numberOfChannels, samples, buf.sampleRate);
-    for(let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(0, samples), c);
+    for(let c = 0; c < buf.numberOfChannels; c++) {
+      out.copyToChannel(buf.getChannelData(c).subarray(0, samples), c);
+    }
     return out;
   }
   //#endregion
 
   /** Min / max per column for a waveform. */
   static peaks(buf, cols) {
-    const chs = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), n = buf.length, out = new Float32Array(cols * 2);
+    const chs = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+    const n = buf.length;
+    const out = new Float32Array(cols * 2);
     for(let c = 0; c < cols; c++) {
-      const a = Math.floor(c * n / cols), b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
-      let lo = 0, hi = 0;
-      for(const ch of chs) for(let i = a; i < b; i += Math.max(1, (b - a) >> 6)) { const v = ch[i]; if(v < lo) lo = v; if(v > hi) hi = v; }
-      out[c * 2] = lo; out[c * 2 + 1] = hi;
+      const a = Math.floor(c * n / cols);
+      const b = Math.max(a + 1, Math.floor((c + 1) * n / cols));
+      const step = Math.max(1, Math.floor((b - a) / 64));
+      let lo = 0;
+      let hi = 0;
+      for(const ch of chs) {
+        for(let i = a; i < b; i += step) {
+          const v = ch[i];
+          if(v < lo) lo = v;
+          if(v > hi) hi = v;
+        }
+      }
+      out[c * 2] = lo;
+      out[c * 2 + 1] = hi;
     }
     return out;
   }
@@ -168,7 +207,8 @@ class Player {
   }
 
   setLoop(on) {
-    const t = this.time, was = this.playing;
+    const t = this.time;
+    const was = this.playing;
     this.pause();
     this.loop = on;
     this.#offset = t;

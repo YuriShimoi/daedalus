@@ -8,6 +8,9 @@ require('../../../shared/toon.js');
 for(const f of ['theory', 'keymap', 'instruments', 'samples', 'synth', 'wav', 'sfxr', 'project', 'sequencer']) require(`./${f}.js`);
 
 const packs = path.join(__dirname, '..', '..', 'vendor', 'sounds');
-if(fs.existsSync(packs)) for(const f of fs.readdirSync(packs).filter(f => f.endsWith('.js')).sort()) require(path.join(packs, f));
+if(fs.existsSync(packs)) {
+  const files = fs.readdirSync(packs).filter(f => f.endsWith('.js')).sort();
+  for(const f of files) require(path.join(packs, f));
+}
 globalThis.DAE.Samples.collect();
 module.exports = globalThis.DAE;

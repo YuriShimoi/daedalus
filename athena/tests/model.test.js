@@ -51,15 +51,23 @@ test('tutorial sample reads as planned', () => {
   const m = Model.parse(fs.readFileSync(path.join(dir, 'tutorial.toon'), 'utf8'));
   const ix = Model.index(m);
   assert.equal(m.score.mode, 'weighted');
-  assert.deepEqual(m.player.slots, [{ id: 'hand', mode: 'hold-drop' }, { id: 'body', mode: 'fixed' }]);
-  assert.deepEqual(ix.rooms.get('r2').enemies, [{ type: 'rat', wave: 1 }, { type: 'ghost', wave: 1 }, { type: 'ogre', wave: 2 }]);
+  assert.deepEqual(m.player.slots, [
+    { id: 'hand', mode: 'hold-drop' },
+    { id: 'body', mode: 'fixed' }
+  ]);
+  assert.deepEqual(ix.rooms.get('r2').enemies, [
+    { type: 'rat', wave: 1 },
+    { type: 'ghost', wave: 1 },
+    { type: 'ogre', wave: 2 }
+  ]);
   assert.equal(ix.passages.get('p2').dir, 'a>b');
   assert.deepEqual(ix.passages.get('p3').lock, [{ t: 'key', v: 'red' }]);
   assert.deepEqual(ix.items.get('holywater'), {
     id: 'holywater', slot: null, hp: 0, str: 0, def: 0, uses: 1, heal: 0, key: null, keyUses: 1,
     breakOnDrop: false, addFx: [], delFx: ['ward'], target: 'one', onHit: [], weight: null,
   });
-  assert.deepEqual(ix.effects.get('rage'), { id: 'rage', hp: 0, str: 3, def: 0, invuln: false, dur: 2 });
+  const rage = { id: 'rage', hp: 0, str: 3, def: 0, invuln: false, dur: 2 };
+  assert.deepEqual(ix.effects.get('rage'), rage);
   assert.deepEqual(ix.events.get('ev1').if, [{ t: 'kill', v: 'ogre' }]);
 });
 
@@ -69,5 +77,6 @@ test('room positions are optional and round-trip', () => {
   const text = Model.stringify(m);
   assert.match(text, /rooms\[2\]\{id,flags,x,y\}/);
   assert.deepEqual(Model.parse(text), m);
-  assert.doesNotMatch(Model.stringify(Model.parse('dae: 1\nrooms[1]{id}:\n  r0\n')), /x,y/, 'no columns without positions');
+  const bare = Model.stringify(Model.parse('dae: 1\nrooms[1]{id}:\n  r0\n'));
+  assert.doesNotMatch(bare, /x,y/, 'no columns without positions');
 });

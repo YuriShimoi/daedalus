@@ -20,14 +20,18 @@ function onsets(x, thr = 0.02, gap = 2000) {
   const out = [];
   let quiet = gap;
   for(let i = 0; i < x.length; i++) {
-    if(Math.abs(x[i]) > thr) { if(quiet >= gap) out.push(i); quiet = 0; }
+    if(Math.abs(x[i]) > thr) {
+      if(quiet >= gap) out.push(i);
+      quiet = 0;
+    }
     else quiet++;
   }
   return out;
 }
 
 test('a 2-bar song renders notes at their steps', () => {
-  const p = song(), r = Engine.render(p, Samples.packs, { from: 0, to: 2 });
+  const p = song();
+  const r = Engine.render(p, Samples.packs, { from: 0, to: 2 });
   const step = 44100 * 60 / 120 / 4;   // 16th note at 120 bpm
   const got = onsets(r.L);
   const want = [0, 4, 8, 12, 16, 20, 24, 28].map(s => Math.round(s * step));
@@ -57,11 +61,15 @@ test('loop export has the exact loop length and wraps the tail', () => {
   assert.strictEqual(r.L.length, Math.round(2 * barLen));
   const plain = Engine.render(p, Samples.packs, { from: 0, to: 2 });
   assert.ok(plain.L.length > r.L.length, 'plain render keeps the release tail');
-  assert.ok(Math.abs(r.L[10] - plain.L[10]) > 0 || plain.L.length === r.L.length, 'tail is added onto the start');
+  const changed = Math.abs(r.L[10] - plain.L[10]) > 0 || plain.L.length === r.L.length;
+  assert.ok(changed, 'tail is added onto the start');
 });
 
 test('live notes play and stop on the engine', () => {
-  const p = song(), e = new Engine(44100), L = new Float32Array(512), R = new Float32Array(512);
+  const p = song();
+  const e = new Engine(44100);
+  const L = new Float32Array(512);
+  const R = new Float32Array(512);
   e.setProject(p);
   e.handle({ t: 'on', id: 'a', ti: 0, pitch: 60, vel: 1 });
   e.process(L, R, 512);
@@ -74,7 +82,9 @@ test('live notes play and stop on the engine', () => {
 test('playback loops inside the loop range', () => {
   const p = song();
   p.song.loop = { on: true, from: 0, to: 1 };
-  const e = new Engine(44100), L = new Float32Array(1024), R = new Float32Array(1024);
+  const e = new Engine(44100);
+  const L = new Float32Array(1024);
+  const R = new Float32Array(1024);
   e.setProject(p);
   e.play(0);
   for(let i = 0; i < 120; i++) e.process(L, R, 1024);   // ~2.8 s, the loop is 2 s

@@ -7,12 +7,14 @@
      * unless that word is another --flag or a short option (so negative numbers are values).
      */
     static parse(argv, short = ['o', 'd']) {
-      const args = { _: [] }, isShort = a => short.some(s => a === `-${s}`);
+      const args = { _: [] };
+      const isShort = a => short.some(s => a === `-${s}`);
       for(let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if(isShort(a)) args[a.slice(1)] = argv[++i];
         else if(a.startsWith('--')) {
-          const key = a.slice(2), next = argv[i + 1];
+          const key = a.slice(2);
+          const next = argv[i + 1];
           if(next === undefined || next.startsWith('--') || isShort(next)) args[key] = true;
           else args[key] = argv[++i];
         }
@@ -23,7 +25,8 @@
 
     /** Runs `commands[name](args)` with help and errors handled; returns the exit code. */
     static run(tool, help, commands, argv) {
-      const args = Cli.parse(argv), cmd = args._.shift();
+      const args = Cli.parse(argv);
+      const cmd = args._.shift();
       if(!cmd || cmd === 'help' || args.help) {
         console.log(help);
         return cmd ? 0 : 1;
@@ -42,19 +45,26 @@
     //#region [ Op strings ]
     /** Splits an op into words; "double" or 'single' quotes keep spaces, \n inside quotes is a new line. */
     static words(text) {
-      const out = [], rx = /(\S*?)"((?:[^"\\]|\\.)*)"|(\S*?)'((?:[^'\\]|\\.)*)'|(\S+)/g;
+      const out = [];
+      const rx = /(\S*?)"((?:[^"\\]|\\.)*)"|(\S*?)'((?:[^'\\]|\\.)*)'|(\S+)/g;
       const unq = s => s.replace(/\\n/g, '\n').replace(/\\(["'\\])/g, '$1');
       let m;
-      while((m = rx.exec(text))) out.push(m[5] ?? (m[2] !== undefined ? m[1] + unq(m[2]) : m[3] + unq(m[4])));
+      while((m = rx.exec(text))) {
+        if(m[5] !== undefined) out.push(m[5]);
+        else if(m[2] !== undefined) out.push(m[1] + unq(m[2]));
+        else out.push(m[3] + unq(m[4]));
+      }
       return out;
     }
 
     /** "a=1 b=x" words -> { kv: { a: 1, b: 'x' }, rest: [other words] }. Keys are names (letters, digits, _ and -). */
     static fields(list) {
-      const kv = {}, rest = [];
+      const kv = {};
+      const rest = [];
       for(const w of list) {
         const i = w.indexOf('=');
-        if(i > 0 && /^[a-z_][\w-]*$/i.test(w.slice(0, i))) kv[w.slice(0, i)] = Cli.value(w.slice(i + 1));
+        const key = w.slice(0, i);
+        if(i > 0 && /^[a-z_][\w-]*$/i.test(key)) kv[key] = Cli.value(w.slice(i + 1));
         else rest.push(w);
       }
       return { kv, rest };

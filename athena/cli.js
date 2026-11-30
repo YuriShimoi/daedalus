@@ -7,22 +7,35 @@ require('../shared/icons.js');
 require('../shared/cli.js');
 const { Model, Validate, Check, Solver, Rules, Generator, Svg, Layout } = DAE;
 
-const HELP = `athena <command> [options]
-  gen      [--seed N --rooms N --branching 0.4 --deepnest 3 --loops 1 --oneWay 0.3 --locks 2 --chests 1
-            --combos true --comboDepth 1 --effects true --invulnRate 0.15 --enemyDensity 0.5 --maxWaves 2
-            --itemDensity 0.4 --difficulty 0.5 --exits 1 --iterations 40 --tries 30] [--solve] -o map.toon
-  check    map.toon [--json]                              quick check (no combat): links, locks, enemy-free route
-  solve    map.toon [--top 3 --mode safe|weighted --time 10000 --visits 4] [-o map.toon] [--json]
-  validate map.toon [--json]
-  play     map.toon --steps "move r1;take potion;..." [--at N] [--save -o map.toon] [--json]
-  render   map.toon -o map.svg [--route N | --steps "..."]
-  layout   map.toon [--all] [-o out]                        write room x,y (missing ones, or --all) from the auto layout
-  edit     map.toon "<op>" ["<op>" ...] [-o out]            edit tables, then validate. Ops:
-             add <table> <id> [field=value ...]     tables: rooms items enemies effects chests passages
-             set <table> <id|index> field=value ... recipes events solutions slots; player / rules / score take no id
-             remove <table> <id|index>              removing a room also removes its passages
-             link <a> <b> [dir=a>b] [lock=key:red]  adds a passage with the next free id
-  convert  map.toon --to json|toon [-o out]`;
+const HELP = [
+  'athena <command> [options]',
+  '  gen      [--seed N --rooms N --branching 0.4 --deepnest 3 --loops 1 --oneWay'
+    + ' 0.3 --locks 2 --chests 1',
+  '            --combos true --comboDepth 1 --effects true --invulnRate 0.15'
+    + ' --enemyDensity 0.5 --maxWaves 2',
+  '            --itemDensity 0.4 --difficulty 0.5 --exits 1 --iterations 40'
+    + ' --tries 30] [--solve] -o map.toon',
+  '  check    map.toon [--json]                              quick check (no'
+    + ' combat): links, locks, enemy-free route',
+  '  solve    map.toon [--top 3 --mode safe|weighted --time 10000 --visits 4] [-o'
+    + ' map.toon] [--json]',
+  '  validate map.toon [--json]',
+  '  play     map.toon --steps "move r1;take potion;..." [--at N] [--save -o'
+    + ' map.toon] [--json]',
+  '  render   map.toon -o map.svg [--route N | --steps "..."]',
+  '  layout   map.toon [--all] [-o out]                        write room x,y'
+    + ' (missing ones, or --all) from the auto layout',
+  '  edit     map.toon "<op>" ["<op>" ...] [-o out]            edit tables, then'
+    + ' validate. Ops:',
+  '             add <table> <id> [field=value ...]     tables: rooms items enemies'
+    + ' effects chests passages',
+  '             set <table> <id|index> field=value ... recipes events solutions'
+    + ' slots; player / rules / score take no id',
+  '             remove <table> <id|index>              removing a room also'
+    + ' removes its passages',
+  '             link <a> <b> [dir=a>b] [lock=key:red]  adds a passage with the next free id',
+  '  convert  map.toon --to json|toon [-o out]',
+].join('\n');
 
 //#region [ Arguments ]
 const { parse, value } = DAE.Cli;
@@ -30,7 +43,8 @@ const { parse, value } = DAE.Cli;
 function load(file) {
   if(!file) throw new Error('missing map file');
   const text = fs.readFileSync(file, 'utf8');
-  return file.endsWith('.json') || text.trimStart().startsWith('{') ? Model.fromDoc(Model.toDoc(JSON.parse(text))) : Model.parse(text);
+  const isJson = file.endsWith('.json') || text.trimStart().startsWith('{');
+  return isJson ? Model.fromDoc(Model.toDoc(JSON.parse(text))) : Model.parse(text);
 }
 
 function write(file, text) {
@@ -47,7 +61,8 @@ function edit(model, ops) {
   const doc = Model.toDoc(model);
   const rowsOf = t => {
     if(t === 'slots') return ((doc.player ??= {}).slots ??= []);
-    if(!/^(rooms|items|enemies|effects|chests|passages|recipes|events|solutions)$/.test(t)) throw new Error(`unknown table "${t}"`);
+    const known = /^(rooms|items|enemies|effects|chests|passages|recipes|events|solutions)$/;
+    if(!known.test(t)) throw new Error(`unknown table "${t}"`);
     return (doc[t] ??= []);
   };
   const find = (rows, t, key) => {
@@ -75,7 +90,9 @@ function edit(model, ops) {
     else if(verb === 'add') {
       const rows = rowsOf(w[0]);
       const row = w[0] === 'recipes' ? {} : { id: w[1] };
-      if(row.id !== undefined && rows.some(r => String(r.id) === row.id)) throw new Error(`${w[0]} "${row.id}" already exists`);
+      if(row.id !== undefined && rows.some(r => String(r.id) === row.id)) {
+        throw new Error(`${w[0]} "${row.id}" already exists`);
+      }
       assign(row, w.slice(w[0] === 'recipes' ? 1 : 2));
       rows.push(row);
     }
@@ -83,7 +100,9 @@ function edit(model, ops) {
     else if(verb === 'remove') {
       const rows = rowsOf(w[0]);
       const [row] = rows.splice(find(rows, w[0], w[1]), 1);
-      if(w[0] === 'rooms' && doc.passages) doc.passages = doc.passages.filter(g => g.a !== row.id && g.b !== row.id);
+      if(w[0] === 'rooms' && doc.passages) {
+        doc.passages = doc.passages.filter(g => g.a !== row.id && g.b !== row.id);
+      }
     }
     else throw new Error(`unknown op "${op}"`);
   }
@@ -92,7 +111,10 @@ function edit(model, ops) {
 //#endregion
 
 //#region [ Printing ]
-const print = (args, data, lines) => console.log(args.json ? JSON.stringify(data, null, 2) : lines.join('\n'));
+const print = (args, data, lines) => {
+  const text = args.json ? JSON.stringify(data, null, 2) : lines.join('\n');
+  console.log(text);
+};
 
 function routeLines(model, route, i) {
   const res = Rules.replay(model, route.steps);
@@ -103,7 +125,12 @@ function routeLines(model, route, i) {
 
 function stateLines(model, s) {
   const st = DAE.Effects.player(Rules.ctx(model), s);
-  const slots = Object.entries(s.slots).map(([k, e]) => `${k}=${e ? e.id + (e.u !== null ? `(${e.u})` : '') : '-'}`).join(' ');
+  const slotText = ([k, e]) => {
+    let held = '-';
+    if(e) held = e.id + (e.u !== null ? `(${e.u})` : '');
+    return `${k}=${held}`;
+  };
+  const slots = Object.entries(s.slots).map(slotText).join(' ');
   return [
     `room ${s.room}${s.fight ? ` (fight, wave ${s.fight.wave})` : ''}${s.won ? ' · exit reached' : ''}${s.dead ? ' · dead' : ''}`,
     `hp ${s.hp}/${st.maxhp} str ${st.str} def ${st.def}${st.invuln ? ' invulnerable' : ''}`,
@@ -142,7 +169,12 @@ const commands = {
 
   solve(args) {
     const model = load(args._[0]);
-    const opts = { top: +(args.top ?? 1), mode: args.mode, timeLimitMs: args.time && +args.time, maxRoomVisits: args.visits && +args.visits };
+    const opts = {
+      top: +(args.top ?? 1),
+      mode: args.mode,
+      timeLimitMs: args.time && +args.time,
+      maxRoomVisits: args.visits && +args.visits
+    };
     Object.keys(opts).forEach(k => opts[k] === undefined && delete opts[k]);
     const r = Solver.solve(model, opts);
     const lines = [`${r.label} · ${r.states} states · ${r.ms} ms · mode ${r.mode}`];
@@ -169,7 +201,8 @@ const commands = {
     const steps = String(args.steps ?? '').split(';').map(x => x.trim()).filter(Boolean);
     const r = Rules.replay(model, steps);
     // --at N: the state after step N (0 = start), like the page's playback slider
-    const at = args.at === undefined ? r.states.length - 1 : Math.max(0, Math.min(+args.at, r.states.length - 1));
+    const last = r.states.length - 1;
+    const at = args.at === undefined ? last : Math.max(0, Math.min(+args.at, last));
     const state = r.states[at];
     const lines = r.log.slice(0, at).map((l, n) => `${String(n + 1).padStart(3)}. ${l.step}${l.log.length ? '  · ' + l.log.join(' · ') : ''}`);
     if(r.error && at === r.states.length - 1) lines.push(`step ${r.at + 1}: ${r.error}`);
@@ -182,7 +215,9 @@ const commands = {
       write(args.o ?? args._[0], Model.stringify(model));
       lines.push(`saved as solution ${model.solutions.at(-1).id}`);
     }
-    print(args, { error: r.error, at: r.at, step: at, log: r.log.slice(0, at), state, actions: Rules.actions(model, state).map(Rules.actionStr) }, lines);
+    const actions = Rules.actions(model, state).map(Rules.actionStr);
+    const log = r.log.slice(0, at);
+    print(args, { error: r.error, at: r.at, step: at, log, state, actions }, lines);
     return r.error ? 1 : 0;
   },
 
@@ -202,7 +237,11 @@ const commands = {
     const model = load(args._[0]);
     const L = Layout.place(model, { all: !!args.all });
     const snap = v => Math.round(v / 40) * 40;   // the page's grid
-    model.rooms.forEach(r => { const p = L.pos.get(r.id); r.x = snap(p.x); r.y = snap(p.y); });
+    model.rooms.forEach(r => {
+      const p = L.pos.get(r.id);
+      r.x = snap(p.x);
+      r.y = snap(p.y);
+    });
     write(args.o, Model.stringify(model));
     return 0;
   },
@@ -213,7 +252,10 @@ const commands = {
     const model = edit(load(file), ops);
     write(args.o, Model.stringify(model));
     const v = Validate.run(model);
-    console.error(`${ops.length} op${ops.length > 1 ? 's' : ''} · ${v.ok ? 'valid' : `${v.errors.length} error(s)`}${v.warnings.length ? `, ${v.warnings.length} warning(s)` : ''}`);
+    const opText = `${ops.length} op${ops.length > 1 ? 's' : ''}`;
+    const verdict = v.ok ? 'valid' : `${v.errors.length} error(s)`;
+    const warnText = v.warnings.length ? `, ${v.warnings.length} warning(s)` : '';
+    console.error(`${opText} · ${verdict}${warnText}`);
     v.errors.forEach(e => console.error(`error   ${e.code.padEnd(12)} ${e.msg}`));
     return 0;
   },

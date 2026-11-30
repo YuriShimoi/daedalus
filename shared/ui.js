@@ -4,7 +4,8 @@
   class UI {
     /** Sets --p of a range input from its value. */
     static fill($i) {
-      const min = $i.min === '' ? 0 : Number($i.min), max = $i.max === '' ? 100 : Number($i.max);
+      const min = $i.min === '' ? 0 : Number($i.min);
+      const max = $i.max === '' ? 100 : Number($i.max);
       $i.style.setProperty('--p', max > min ? (Number($i.value) - min) / (max - min) : 0);
     }
 
@@ -12,7 +13,9 @@
     static ranges() {
       if(UI.#ranges) return;
       UI.#ranges = true;
-      addEventListener('input', e => { if(e.target.type === 'range') UI.fill(e.target); }, true);
+      addEventListener('input', e => {
+        if(e.target.type === 'range') UI.fill(e.target);
+      }, true);
       new MutationObserver(() => document.querySelectorAll('input[type=range]').forEach(UI.fill))
         .observe(document.body, { childList: true, subtree: true });
       document.querySelectorAll('input[type=range]').forEach(UI.fill);

@@ -88,7 +88,8 @@ class App {
   }
 
   static #restore(s) {
-    const mode = App.p.mode, level = App.p.level;
+    const mode = App.p.mode;
+    const level = App.p.level;
     App.p = JSON.parse(s);
     App.p.mode = mode;      // undo never flips the view
     App.p.level = level;
@@ -98,7 +99,8 @@ class App {
 
   static setDirty(d) {
     App.dirty = d;
-    const $n = document.getElementById('file-name'), $s = document.getElementById('file-state');
+    const $n = document.getElementById('file-name');
+    const $s = document.getElementById('file-state');
     if($n) $n.textContent = App.fileName;
     if($s) $s.textContent = d ? '●' : '';
   }
@@ -136,7 +138,8 @@ class App {
     if(!$t) {
       $t = document.createElement('div');
       $t.id = 'toast';
-      $t.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--line);padding:8px 14px;border-radius:var(--r);z-index:20;font-size:13px';
+      $t.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);'
+        + 'background:var(--line);padding:8px 14px;border-radius:var(--r);z-index:20;font-size:13px';
       document.body.append($t);
     }
     $t.textContent = msg;
@@ -168,7 +171,9 @@ class UI {
    * The edit is one undo step from press to release.
    */
   static field(label, d, cls = '') {
-    const id = ++UI.#n, v = d.get(), fmt = d.fmt ?? (x => Math.round(x * 100));
+    const id = ++UI.#n;
+    const v = d.get();
+    const fmt = d.fmt ?? (x => Math.round(x * 100));
     UI.#fields.set(id, { ...d, fmt });
     return `<label class="field ${cls}">${label}<input type="range" data-f="${id}" min="${d.min ?? 0}" max="${d.max ?? 1}" step="${d.step ?? 0.01}" value="${v}"><b>${fmt(v)}</b></label>`;
   }
@@ -188,7 +193,10 @@ class UI {
       let started = false;
       $i.onpointerdown = e => e.stopPropagation();
       $i.oninput = () => {
-        if(!started) { App.begin(); started = true; }
+        if(!started) {
+          App.begin();
+          started = true;
+        }
         const v = Number($i.value);
         d.set(v);
         const $b = $i.nextElementSibling;

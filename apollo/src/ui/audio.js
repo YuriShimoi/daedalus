@@ -25,15 +25,23 @@ class Audio {
             process(inputs, outputs) {
               const [L, R] = outputs[0];
               this.e.process(L, R ?? new Float32Array(L.length), L.length);
-              if((this.n += L.length) >= sampleRate / 30) { this.n = 0; this.port.postMessage(this.e.status()); }
+              if((this.n += L.length) >= sampleRate / 30) {
+                this.n = 0;
+                this.port.postMessage(this.e.status());
+              }
               return true;
             }
           }
           registerProcessor('apollo', ApolloProcessor);
         };
         // a data: URL, not a Blob: on file:// a blob URL has a null origin and the worklet refuses it
-        await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(DAE_CORE.workerSource(main.toString())));
-        Audio.node = new AudioWorkletNode(ctx, 'apollo', { numberOfInputs: 0, outputChannelCount: [2] });
+        const source = DAE_CORE.workerSource(main.toString());
+        const url = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(source);
+        await ctx.audioWorklet.addModule(url);
+        Audio.node = new AudioWorkletNode(ctx, 'apollo', {
+          numberOfInputs: 0,
+          outputChannelCount: [2],
+        });
         Audio.node.port.onmessage = m => Audio.onStatus?.(m.data);
         Audio.mode = 'worklet';
       }
@@ -45,7 +53,10 @@ class Audio {
         node.onaudioprocess = ev => {
           const out = ev.outputBuffer;
           e.process(out.getChannelData(0), out.getChannelData(1), out.length);
-          if((n += out.length) >= ctx.sampleRate / 30) { n = 0; Audio.onStatus?.(e.status()); }
+          if((n += out.length) >= ctx.sampleRate / 30) {
+            n = 0;
+            Audio.onStatus?.(e.status());
+          }
         };
         Audio.mode = 'script';
       }
@@ -83,10 +94,14 @@ class Audio {
   static async playBuffer(data, rate, semis = 0, gain = 0.8) {
     await Audio.resume();
     if(!data.length) return;
-    try { Audio.#sfxSrc?.stop(); } catch {}
+    try {
+      Audio.#sfxSrc?.stop();
+    }
+    catch {}
     const buf = Audio.ctx.createBuffer(1, data.length, rate);
     buf.copyToChannel(data, 0);
-    const src = Audio.ctx.createBufferSource(), g = Audio.ctx.createGain();
+    const src = Audio.ctx.createBufferSource();
+    const g = Audio.ctx.createGain();
     src.buffer = buf;
     src.playbackRate.value = 2 ** (semis / 12);
     g.gain.value = gain;

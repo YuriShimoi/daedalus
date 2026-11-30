@@ -32,8 +32,17 @@ DAE_CORE(DAE => {
 
     static register(raw) {
       Samples.packs[raw.name] = {
-        name: raw.name, title: raw.title ?? raw.name, credit: raw.credit ?? '', license: raw.license ?? '', kind: raw.kind ?? 'melodic',
-        zones: raw.zones.map(z => ({ note: z.note, row: z.row, rate: z.rate ?? raw.rate, data: Samples.decode(z.mu) })),
+        name: raw.name,
+        title: raw.title ?? raw.name,
+        credit: raw.credit ?? '',
+        license: raw.license ?? '',
+        kind: raw.kind ?? 'melodic',
+        zones: raw.zones.map(z => ({
+          note: z.note,
+          row: z.row,
+          rate: z.rate ?? raw.rate,
+          data: Samples.decode(z.mu),
+        })),
       };
       return Samples.packs[raw.name];
     }

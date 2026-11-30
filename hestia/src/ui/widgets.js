@@ -33,7 +33,10 @@ class Widgets {
     if(cur && cur.$body === $body && cur.asset === it.asset) return;
     if(cur) cur.inst.unmount?.();
     const Cls = Widgets.types[it.tool];
-    if(!Cls) { $body.innerHTML = `<p class="win-msg bad">Unknown widget "${DAE.Markdown.esc(it.tool)}"</p>`; return; }
+    if(!Cls) {
+      $body.innerHTML = `<p class="win-msg bad">Unknown widget "${DAE.Markdown.esc(it.tool)}"</p>`;
+      return;
+    }
     const inst = new Cls(it, $body);
     Widgets.#live.set(it.id, { inst, asset: it.asset, $body });
     $body.innerHTML = '<p class="win-msg">Loading…</p>';

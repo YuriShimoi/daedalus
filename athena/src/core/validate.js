@@ -7,7 +7,8 @@ DAE_CORE(DAE => {
      */
     static run(m) {
       const { Model } = DAE;
-      const errors = [], warnings = [];
+      const errors = [];
+      const warnings = [];
       const err = (code, msg, at) => errors.push({ code, msg, at });
       const warn = (code, msg, at) => warnings.push({ code, msg, at });
       const ix = Model.index(m);
@@ -15,8 +16,17 @@ DAE_CORE(DAE => {
       if(m.dae !== 1) err('version', `unsupported dae version ${m.dae}`, 'dae');
 
       //#region [ IDs ]
-      const groups = { rooms: m.rooms, items: m.items, enemies: m.enemies, effects: m.effects, chests: m.chests,
-        passages: m.passages, events: m.events, slots: m.player.slots, solutions: m.solutions };
+      const groups = {
+        rooms: m.rooms,
+        items: m.items,
+        enemies: m.enemies,
+        effects: m.effects,
+        chests: m.chests,
+        passages: m.passages,
+        events: m.events,
+        slots: m.player.slots,
+        solutions: m.solutions
+      };
       for(const [name, arr] of Object.entries(groups)) {
         const seen = new Set();
         arr.forEach((x, i) => {
@@ -34,20 +44,34 @@ DAE_CORE(DAE => {
       //#endregion
 
       //#region [ Helpers ]
-      const needItem = (id, at) => { if(!ix.items.has(id)) err('ref-item', `unknown item "${id}"`, at); };
-      const needFx = (id, at) => { if(!ix.effects.has(id)) err('ref-effect', `unknown effect "${id}"`, at); };
-      const needRoom = (id, at) => { if(!ix.rooms.has(id)) err('ref-room', `unknown room "${id}"`, at); };
-      const needEnemy = (id, at) => { if(!ix.enemies.has(id)) err('ref-enemy', `unknown enemy "${id}"`, at); };
+      const needItem = (id, at) => {
+        if(!ix.items.has(id)) err('ref-item', `unknown item "${id}"`, at);
+      };
+      const needFx = (id, at) => {
+        if(!ix.effects.has(id)) err('ref-effect', `unknown effect "${id}"`, at);
+      };
+      const needRoom = (id, at) => {
+        if(!ix.rooms.has(id)) err('ref-room', `unknown room "${id}"`, at);
+      };
+      const needEnemy = (id, at) => {
+        if(!ix.enemies.has(id)) err('ref-enemy', `unknown enemy "${id}"`, at);
+      };
       const keyColors = new Set(m.items.filter(t => t.key).map(t => t.key));
       const nonNeg = (v, what, at) => {
-        if(v !== null && !(Number.isFinite(v) && v >= 0)) err('value', `${what} must be a number >= 0`, at);
+        if(v !== null && !(Number.isFinite(v) && v >= 0)) {
+          err('value', `${what} must be a number >= 0`, at);
+        }
       };
       const conds = (list, at) => list.forEach(c => {
         if(!Model.COND_TYPES.includes(c.t)) return err('cond', `unknown condition "${c.t}"`, at);
         if(c.t === 'key' && !keyColors.has(c.v)) warn('key-none', `no item opens key "${c.v}"`, at);
         if(c.t === 'item') needItem(c.v, at);
-        if(c.t === 'kill' && !ix.enemies.has(c.v) && !instances.has(c.v)) err('ref-enemy', `unknown kill target "${c.v}"`, at);
-        if(c.t === 'stat' && (!Model.STATS.includes(c.v) || !Number.isFinite(c.n))) err('cond', `bad stat condition "${Model.condStr(c)}"`, at);
+        if(c.t === 'kill' && !ix.enemies.has(c.v) && !instances.has(c.v)) {
+          err('ref-enemy', `unknown kill target "${c.v}"`, at);
+        }
+        if(c.t === 'stat' && (!Model.STATS.includes(c.v) || !Number.isFinite(c.n))) {
+          err('cond', `bad stat condition "${Model.condStr(c)}"`, at);
+        }
       });
       //#endregion
 
@@ -56,10 +80,16 @@ DAE_CORE(DAE => {
       if(!(p.hp > 0)) err('value', 'player hp must be > 0', 'player');
       nonNeg(p.str, 'player str', 'player');
       nonNeg(p.def, 'player def', 'player');
-      p.slots.forEach(s => { if(!Model.SLOT_MODES.includes(s.mode)) err('value', `slot "${s.id}" has bad mode "${s.mode}"`, s.id); });
+      p.slots.forEach(s => {
+        if(!Model.SLOT_MODES.includes(s.mode)) {
+          err('value', `slot "${s.id}" has bad mode "${s.mode}"`, s.id);
+        }
+      });
       p.start.forEach(id => needItem(id, 'player.start'));
       p.fx.forEach(id => needFx(id, 'player.fx'));
-      if(!p.inventory && !p.slots.length) warn('no-slots', 'inventory is off and there are no slots: the player can\'t hold anything', 'player');
+      if(!p.inventory && !p.slots.length) {
+        warn('no-slots', 'inventory is off and there are no slots: the player can\'t hold anything', 'player');
+      }
 
       m.effects.forEach(e => {
         if(!(e.dur === 'perm' || e.dur === 'equip' || (Number.isInteger(e.dur) && e.dur > 0)))
@@ -143,7 +173,9 @@ DAE_CORE(DAE => {
         e.do.forEach(a => {
           const lockable = ix.passages.has(a.v) || ix.chests.has(a.v);
           if(!Model.ACTIONS.includes(a.op)) err('action', `event "${e.id}" has unknown action "${a.op}"`, e.id);
-          else if(a.op === 'lock' || a.op === 'unlock') { if(!lockable) err('ref-lock', `"${a.v}" is not a passage or chest`, e.id); }
+          else if(a.op === 'lock' || a.op === 'unlock') {
+            if(!lockable) err('ref-lock', `"${a.v}" is not a passage or chest`, e.id);
+          }
           else if(a.op === 'give' || a.op === 'take') needItem(a.v, e.id);
           else if(a.op === 'fx+' || a.op === 'fx-') {
             needFx(a.v, e.id);
@@ -154,7 +186,9 @@ DAE_CORE(DAE => {
             needRoom(a.room, e.id);
             if(!(Number.isInteger(a.wave) && a.wave > 0)) err('value', `event "${e.id}" spawn has bad wave`, e.id);
           }
-          else if(a.op === 'kill' && (a.v === 'player' || !isTarget(a.v))) err('ref-target', `bad kill target "${a.v}"`, e.id);
+          else if(a.op === 'kill' && (a.v === 'player' || !isTarget(a.v))) {
+            err('ref-target', `bad kill target "${a.v}"`, e.id);
+          }
         });
       });
       //#endregion
@@ -162,7 +196,9 @@ DAE_CORE(DAE => {
       //#region [ Reach and slots ]
       if(entries.length === 1) {
         const seen = Validate.reach(m, entries[0].id);
-        m.rooms.filter(r => !seen.has(r.id)).forEach(r => warn('unreachable', `room "${r.id}" can't be reached from the entry`, r.id));
+        m.rooms.filter(r => !seen.has(r.id)).forEach(r => {
+          warn('unreachable', `room "${r.id}" can't be reached from the entry`, r.id);
+        });
       }
       // no leftover keys: the key uses a run can collect match the locks of that color, unless the extra
       // copies are a shortcut (found at different distances, so a run takes the near one and skips the far one)
@@ -201,8 +237,13 @@ DAE_CORE(DAE => {
         foes.set(type, { n: f.n + n, d: Math.min(f.d, far(room)) });
       };
       m.rooms.forEach(r => r.enemies.forEach(f => meet(f.type, 1, r.id)));
-      m.events.forEach(e => e.do.forEach(a => { if(a.op === 'spawn') meet(a.v, e.once ? 1 : Infinity, a.room); }));
-      const builderAt = b => nearest(m.rooms.filter(r => r.builders.includes(b)).map(r => far(r.id)));
+      m.events.forEach(e => e.do.forEach(a => {
+        if(a.op === 'spawn') meet(a.v, e.once ? 1 : Infinity, a.room);
+      }));
+      const builderAt = b => {
+        const rooms = m.rooms.filter(r => r.builders.includes(b));
+        return nearest(rooms.map(r => far(r.id)));
+      };
 
       const memo = new Map();
       /** Sources of an item: [{ n: copies, d: distance }] */
@@ -210,19 +251,34 @@ DAE_CORE(DAE => {
         if(memo.has(id)) return memo.get(id);
         memo.set(id, []);   // a recipe cycle adds nothing
         const out = [];
-        const add = (n, d) => { if(n > 0) out.push({ n, d }); };
+        const add = (n, d) => {
+          if(n > 0) out.push({ n, d });
+        };
         add(count(m.player.start, id), 0);
         m.rooms.forEach(r => {
           add(count(r.items, id), far(r.id));
-          r.chests.forEach(c => add(count(m.chests.find(x => x.id === c)?.items ?? [], id), far(r.id)));
+          r.chests.forEach(c => {
+            const chestItems = m.chests.find(x => x.id === c)?.items ?? [];
+            add(count(chestItems, id), far(r.id));
+          });
         });
-        m.enemies.forEach(e => { const f = foes.get(e.id); if(f) add(count(e.drop, id) * f.n, f.d); });
-        m.events.forEach(e => e.do.forEach(a => { if(a.op === 'give' && a.v === id) add(e.once ? 1 : Infinity, far(e.room)); }));
+        m.enemies.forEach(e => {
+          const f = foes.get(e.id);
+          if(f) add(count(e.drop, id) * f.n, f.d);
+        });
+        m.events.forEach(e => e.do.forEach(a => {
+          if(a.op === 'give' && a.v === id) add(e.once ? 1 : Infinity, far(e.room));
+        }));
         m.recipes.filter(r => r.out === id).forEach(r => {
           const ins = [...new Set(r.in)].map(x => ({ need: count(r.in, x), src: sources(x) }));
-          const crafts = ins.length ? Math.min(...ins.map(x => Math.floor(x.src.reduce((a, b) => a + b.n, 0) / x.need))) : Infinity;
-          const d = Math.max(r.builder ? builderAt(r.builder) : 0, ...ins.map(x => nearest(x.src.map(q => q.d))));
-          add(r.consume ? crafts : crafts > 0 ? Infinity : 0, d);
+          const copies = x => Math.floor(x.src.reduce((a, b) => a + b.n, 0) / x.need);
+          const crafts = ins.length ? Math.min(...ins.map(copies)) : Infinity;
+          const builderDist = r.builder ? builderAt(r.builder) : 0;
+          const d = Math.max(builderDist, ...ins.map(x => nearest(x.src.map(q => q.d))));
+          let made = 0;
+          if(r.consume) made = crafts;
+          else if(crafts > 0) made = Infinity;
+          add(made, d);
         });
         memo.set(id, out);
         return out;
@@ -236,15 +292,21 @@ DAE_CORE(DAE => {
         colors.forEach(c => locks.set(c, (locks.get(c) ?? 0) + 1));
       }
       m.events.forEach(e => e.do.forEach(a => {
-        if(a.op === 'lock') (lockOf.get(a.v) ?? []).forEach(c => locks.set(c, (locks.get(c) ?? 0) + (e.once ? 1 : Infinity)));
+        if(a.op === 'lock') {
+          (lockOf.get(a.v) ?? []).forEach(c => {
+            locks.set(c, (locks.get(c) ?? 0) + (e.once ? 1 : Infinity));
+          });
+        }
       }));
       const out = new Map();
       for(const t of m.items.filter(t => t.key)) {
         const lk = locks.get(t.key) ?? 0;
         if(lk === Infinity) continue;
-        const cur = out.get(t.key) ?? { uses: 0, masters: 0, locks: lk, shortcut: false, dists: new Set() };
+        const fresh = { uses: 0, masters: 0, locks: lk, shortcut: false, dists: new Set() };
+        const cur = out.get(t.key) ?? fresh;
         for(const src of sources(t.id)) {
-          if(t.keyUses === 'inf') cur.masters += src.n;   // an inf key opens every lock: one copy is enough
+          // an inf key opens every lock: one copy is enough
+          if(t.keyUses === 'inf') cur.masters += src.n;
           else cur.uses += src.n * t.keyUses;
           cur.dists.add(src.d);
         }
@@ -266,7 +328,12 @@ DAE_CORE(DAE => {
       const queue = [from];
       while(queue.length) {
         const at = queue.shift();
-        for(const n of out.get(at) ?? []) if(!d.has(n)) { d.set(n, d.get(at) + 1); queue.push(n); }
+        for(const n of out.get(at) ?? []) {
+          if(!d.has(n)) {
+            d.set(n, d.get(at) + 1);
+            queue.push(n);
+          }
+        }
       }
       return d;
     }
@@ -281,7 +348,10 @@ DAE_CORE(DAE => {
       const seen = new Set([from]);
       const queue = [from];
       while(queue.length) for(const n of out.get(queue.shift()) ?? []) {
-        if(!seen.has(n)) { seen.add(n); queue.push(n); }
+        if(!seen.has(n)) {
+          seen.add(n);
+          queue.push(n);
+        }
       }
       return seen;
     }

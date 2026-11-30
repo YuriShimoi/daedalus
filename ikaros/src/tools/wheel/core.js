@@ -29,7 +29,9 @@ DAE_CORE(DAE => {
     /** Rewrites weights as percents that add to 100. */
     static normalize(items) {
       const p = Wheel.percents(items);
-      items.forEach((i, k) => { if(i.on !== false) i.weight = +p[k].toFixed(4); });
+      items.forEach((i, k) => {
+        if(i.on !== false) i.weight = +p[k].toFixed(4);
+      });
       return items;
     }
 
@@ -39,13 +41,18 @@ DAE_CORE(DAE => {
      */
     static setPercent(items, k, pct) {
       Wheel.normalize(items);
-      const locked = items.reduce((s, i, j) => s + (j !== k && i.lock && i.on !== false ? i.weight : 0), 0);
+      const locked = items.reduce((s, i, j) => {
+        const isLocked = j !== k && i.lock && i.on !== false;
+        return s + (isLocked ? i.weight : 0);
+      }, 0);
       pct = Math.max(0, Math.min(100 - locked, pct));
       const free = items.filter((i, j) => j !== k && !i.lock && i.on !== false);
       const rest = 100 - locked - pct;
       if(!free.length) pct = 100 - locked;
       const had = free.reduce((s, i) => s + i.weight, 0);
-      free.forEach(i => { i.weight = had > 0 ? i.weight / had * rest : rest / free.length; });
+      free.forEach(i => {
+        i.weight = had > 0 ? i.weight / had * rest : rest / free.length;
+      });
       items[k].weight = pct;
       return items;
     }
@@ -53,7 +60,9 @@ DAE_CORE(DAE => {
     /** All live items at the same weight. */
     static even(items) {
       const live = items.filter(i => i.on !== false);
-      live.forEach(i => { i.weight = 100 / live.length; });
+      live.forEach(i => {
+        i.weight = 100 / live.length;
+      });
       return items;
     }
 
@@ -62,7 +71,9 @@ DAE_CORE(DAE => {
      * mode 'odds': size follows the weight; 'equal': every live item gets the same size.
      */
     static slices(items, mode = 'odds') {
-      const live = items.map((item, index) => ({ item, index })).filter(x => x.item.on !== false && x.item.weight > 0);
+      const live = items
+        .map((item, index) => ({ item, index }))
+        .filter(x => x.item.on !== false && x.item.weight > 0);
       const total = live.reduce((s, x) => s + x.item.weight, 0);
       let a = 0;
       return live.map(x => {
@@ -75,7 +86,9 @@ DAE_CORE(DAE => {
 
     /** Index of the winning item (weighted by percent, whatever the slice mode). */
     static pick(items, rnd = Math.random) {
-      const live = items.map((item, index) => ({ item, index })).filter(x => x.item.on !== false && x.item.weight > 0);
+      const live = items
+        .map((item, index) => ({ item, index }))
+        .filter(x => x.item.on !== false && x.item.weight > 0);
       if(!live.length) return -1;
       const total = live.reduce((s, x) => s + x.item.weight, 0);
       let r = rnd() * total;
@@ -91,7 +104,8 @@ DAE_CORE(DAE => {
      * The wheel turns clockwise; the pointer sits at angle 0 (top). A point at slice angle a is under
      * the pointer when rotation = -a (mod 1).
      */
-    static landing(slices, index, { from = 0, turns = [4, 7], rnd = Math.random, margin = 0.15 } = {}) {
+    static landing(slices, index, opts = {}) {
+      const { from = 0, turns = [4, 7], rnd = Math.random, margin = 0.15 } = opts;
       const s = slices.find(x => x.index === index);
       if(!s) return from;
       const size = s.a1 - s.a0;
@@ -113,7 +127,11 @@ DAE_CORE(DAE => {
       const out = [];
       for(let i = 0; i < n; i++) {
         let c = palette[i % palette.length];
-        if(n > 1 && i === n - 1 && c === out[0]) c = palette[(i + 1) % palette.length] === out[i - 1] ? palette[(i + 2) % palette.length] : palette[(i + 1) % palette.length];
+        if(n > 1 && i === n - 1 && c === out[0]) {
+          const next = palette[(i + 1) % palette.length];
+          const after = palette[(i + 2) % palette.length];
+          c = next === out[i - 1] ? after : next;
+        }
         out.push(c);
       }
       return out;
@@ -131,7 +149,10 @@ DAE_CORE(DAE => {
     }
 
     static listText(items) {
-      return items.map(i => [i.label, +(+i.weight).toFixed(2), i.color].filter(x => x !== null && x !== undefined).join(' | ')).join('\n');
+      return items.map(i => {
+        const parts = [i.label, +(+i.weight).toFixed(2), i.color];
+        return parts.filter(x => x !== null && x !== undefined).join(' | ');
+      }).join('\n');
     }
 
     /** Spread of results: [{label, count, pct, expected}] for the current items. */

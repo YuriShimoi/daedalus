@@ -12,18 +12,34 @@ addEventListener('keydown', e => {
   }
   const ui = Hub.active && Hub.tools[Hub.active];
   if(!ui) return;
-  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if(ctrl && k === 'o' && ui.pick) { e.preventDefault(); return ui.pick(); }
-  if(ctrl && k === 's' && ui.save) { e.preventDefault(); return ui.save(e.shiftKey); }
+  const ctrl = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if(ctrl && k === 'o' && ui.pick) {
+    e.preventDefault();
+    return ui.pick();
+  }
+  if(ctrl && k === 's' && ui.save) {
+    e.preventDefault();
+    return ui.save(e.shiftKey);
+  }
   ui.keys?.(e);
 });
 //#endregion
 
 //#region [ Drop, paste ]
 let depth = 0;
-addEventListener('dragenter', e => { if(e.dataTransfer?.types.includes('Files')) { depth++; document.body.classList.add('dragging'); } });
-addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if(!depth) document.body.classList.remove('dragging'); });
-addEventListener('dragover', e => { if(e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+addEventListener('dragenter', e => {
+  if(!e.dataTransfer?.types.includes('Files')) return;
+  depth++;
+  document.body.classList.add('dragging');
+});
+addEventListener('dragleave', () => {
+  depth = Math.max(0, depth - 1);
+  if(!depth) document.body.classList.remove('dragging');
+});
+addEventListener('dragover', e => {
+  if(e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
 addEventListener('drop', e => {
   if(!e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
@@ -31,7 +47,9 @@ addEventListener('drop', e => {
   document.body.classList.remove('dragging');
   const ui = Hub.active && Hub.tools[Hub.active];
   // folders (Prisma reads them whole)
-  if(ui?.dropItems && [...e.dataTransfer.items].some(i => i.webkitGetAsEntry?.()?.isDirectory)) return ui.dropItems([...e.dataTransfer.items].map(i => i.webkitGetAsEntry()));
+  const items = [...e.dataTransfer.items];
+  const hasFolder = items.some(i => i.webkitGetAsEntry?.()?.isDirectory);
+  if(ui?.dropItems && hasFolder) return ui.dropItems(items.map(i => i.webkitGetAsEntry()));
   Hub.drop([...e.dataTransfer.files]);
 });
 //#endregion

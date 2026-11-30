@@ -23,16 +23,27 @@
     async get(key, fallback = null) {
       try {
         const s = await this.#tx('readonly');
-        return await new Promise(ok => { const r = s.get(key); r.onsuccess = () => ok(r.result ?? fallback); r.onerror = () => ok(fallback); });
-      } catch { return fallback; }
+        return await new Promise(ok => {
+          const r = s.get(key);
+          r.onsuccess = () => ok(r.result ?? fallback);
+          r.onerror = () => ok(fallback);
+        });
+      }
+      catch { return fallback; }
     }
 
     async set(key, value) {
-      try { (await this.#tx('readwrite')).put(value, key); } catch {}
+      try {
+        (await this.#tx('readwrite')).put(value, key);
+      }
+      catch {}
     }
 
     async del(key) {
-      try { (await this.#tx('readwrite')).delete(key); } catch {}
+      try {
+        (await this.#tx('readwrite')).delete(key);
+      }
+      catch {}
     }
 
     /** Debounced set (autosave): the last value wins after `ms`. */

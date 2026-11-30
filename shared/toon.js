@@ -23,25 +23,41 @@ DAE_CORE(DAE => {
       // quote anything that could be read as another type or breaks the row syntax
       if(s === '' || s !== s.trim() || /[,"\\\n\r\t]|: /.test(s) || s.startsWith('- ')
         || /^(true|false|null)$/.test(s) || NUM.test(s)) {
-        return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
-          .replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+        return Toon.#quote(s);
       }
       return s;
     }
 
-    /** A key as written: plain keys bare, anything else quoted. */
-    static key(k) {
-      return PLAIN_KEY.test(k) ? k : '"' + String(k).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+    static #quote(s) {
+      const escaped = s
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, '\\n')
+        .replace(/\r/g, '\\r')
+        .replace(/\t/g, '\\t');
+      return '"' + escaped + '"';
     }
 
-    static #isPrim(v) { return v === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof v); }
-    static #isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+    /** A key as written: plain keys bare, anything else quoted. */
+    static key(k) {
+      if(PLAIN_KEY.test(k)) return k;
+      return Toon.#quote(String(k));
+    }
+
+    static #isPrim(v) {
+      return v === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof v);
+    }
+
+    static #isObj(v) {
+      return v && typeof v === 'object' && !Array.isArray(v);
+    }
 
     /** Union of keys when every item is a flat object, else null. */
     static #tableKeys(list) {
       if(!list.length || !list.every(Toon.#isObj)) return null;
       // keys in declared order; columns that are empty in every row are dropped
-      const keys = [], used = new Set();
+      const keys = [];
+      const used = new Set();
       for(const o of list) {
         for(const [k, v] of Object.entries(o)) {
           if(!Toon.#isPrim(v) || !PLAIN_KEY.test(k)) return null;
@@ -115,7 +131,11 @@ DAE_CORE(DAE => {
 
     static #readObject(ctx, depth, obj = {}) {
       const { lines } = ctx;
-      while(ctx.i < lines.length && lines[ctx.i].depth === depth && !lines[ctx.i].text.startsWith('- ')) {
+      const atKey = () => {
+        const line = lines[ctx.i];
+        return ctx.i < lines.length && line.depth === depth && !line.text.startsWith('- ');
+      };
+      while(atKey()) {
         const line = lines[ctx.i++];
         const m = line.text.match(HEAD);
         if(!m || !m[1]) Toon.#fail(line, `expected "key: value", got "${line.text}"`);
@@ -162,7 +182,11 @@ DAE_CORE(DAE => {
 
     static #readList(ctx, head, depth, n) {
       const list = [];
-      while(ctx.i < ctx.lines.length && ctx.lines[ctx.i].depth === depth && ctx.lines[ctx.i].text.startsWith('- ')) {
+      const atItem = () => {
+        const next = ctx.lines[ctx.i];
+        return ctx.i < ctx.lines.length && next.depth === depth && next.text.startsWith('- ');
+      };
+      while(atItem()) {
         const line = ctx.lines[ctx.i];
         const body = line.text.slice(2);
         const m = body.match(HEAD);
@@ -188,7 +212,8 @@ DAE_CORE(DAE => {
     /** Splits on commas outside quotes, keeping quotes for #prim. */
     static #split(text, line) {
       const cells = [];
-      let cur = '', quoted = false;
+      let cur = '';
+      let quoted = false;
       for(let i = 0; i < text.length; i++) {
         const ch = text[i];
         if(quoted) {
@@ -196,8 +221,14 @@ DAE_CORE(DAE => {
           if(ch === '\\') cur += text[++i] ?? '';
           else if(ch === '"') quoted = false;
         }
-        else if(ch === '"') { quoted = true; cur += ch; }
-        else if(ch === ',') { cells.push(cur.trim()); cur = ''; }
+        else if(ch === '"') {
+          quoted = true;
+          cur += ch;
+        }
+        else if(ch === ',') {
+          cells.push(cur.trim());
+          cur = '';
+        }
         else cur += ch;
       }
       if(quoted) Toon.#fail(line, 'unclosed quote');

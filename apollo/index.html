@@ -44,7 +44,11 @@
     <div class="group mo adv"><label>Key</label><select id="in-key"></select><select id="in-scale"></select></div>
     <div class="group mo"><label for="in-bars">Bars</label><input type="number" id="in-bars" min="1" max="128"></div>
     <span class="sp"></span>
-    <div class="group adv" title="Master peak (red: clipping)"><label>Master</label><input class="knob" type="range" id="in-master" min="0" max="1" step="0.01"><div class="meter"><i id="meter"></i></div></div>
+    <div class="group adv" title="Master peak (red: clipping)">
+      <label>Master</label>
+      <input class="knob" type="range" id="in-master" min="0" max="1" step="0.01">
+      <div class="meter"><i id="meter"></i></div>
+    </div>
     <div class="file"><b id="file-name">untitled.toon</b><span id="file-state"></span></div>
     <div class="group">
       <button id="btn-undo" title="Undo (Ctrl+Z)"></button><button id="btn-redo" title="Redo (Ctrl+Y)"></button>
@@ -77,7 +81,9 @@
   <!-- KEYBOARD (both modes) -->
   <footer id="kbd">
     <div class="panel ctl" id="kbd-ctl"></div>
-    <div class="panel"><div class="piano" id="piano"></div></div>
+    <div class="panel">
+      <div class="piano" id="piano"></div>
+    </div>
     <div class="panel keyed adv" id="keyed"></div>
   </footer>
 

@@ -16,11 +16,16 @@ test('l-system: axiom grows to the room budget, brackets balance', () => {
 
 test('l-system: branching and deepnest shape the tree', () => {
   const stats = (branching, deepnest) => {
-    let leaves = 0, depth = 0;
+    let leaves = 0;
+    let depth = 0;
     for(let seed = 1; seed <= 30; seed++) {
-      const { nodes, edges } = LSystem.interpret(LSystem.grow(new Rng(seed), { rooms: 40, branching, deepnest }));
+      const grown = LSystem.grow(new Rng(seed), { rooms: 40, branching, deepnest });
+      const { nodes, edges } = LSystem.interpret(grown);
       const deg = new Array(nodes.length).fill(0);
-      edges.forEach(([a, b]) => { deg[a]++; deg[b]++; });
+      edges.forEach(([a, b]) => {
+        deg[a]++;
+        deg[b]++;
+      });
       leaves += deg.filter(d => d === 1).length;
       depth += Math.max(...nodes.map(n => n.depth));
     }
@@ -62,14 +67,20 @@ test('generator: parameters show in the map', () => {
   const oneWay = m => m.passages.filter(g => g.dir === 'a>b').length;
   assert.equal(count({ rooms: 20, locks: 0 }, locks), 0);
   assert.ok(count({ rooms: 20, locks: 3 }, locks) > count({ rooms: 20, locks: 1 }, locks));
-  assert.ok(count({ rooms: 20, enemyDensity: 0.9 }, foes) > count({ rooms: 20, enemyDensity: 0.1 }, foes));
+  const crowded = count({ rooms: 20, enemyDensity: 0.9 }, foes);
+  const sparse = count({ rooms: 20, enemyDensity: 0.1 }, foes);
+  assert.ok(crowded > sparse);
   assert.equal(count({ rooms: 20, loops: 3, oneWay: 0 }, oneWay), 0);
   assert.ok(count({ rooms: 20, loops: 3, oneWay: 1 }, oneWay) > 0);
   assert.equal(count({ rooms: 20, effects: false }, m => m.effects.length), 0);
   assert.equal(count({ rooms: 20, combos: false }, m => m.recipes.length), 0);
   const sizes = [10, 30, 60].map(rooms => Generator.build({ seed: 3, rooms }).rooms.length);
-  assert.ok(sizes[0] <= 10 && sizes[1] <= 30 && sizes[2] <= 60 && sizes[2] > sizes[1] && sizes[1] > sizes[0], `${sizes}`);
-  assert.ok(Generator.build({ seed: 3, rooms: 30, exits: 3 }).rooms.filter(r => r.exit).length >= 2);
+  const withinCaps = sizes[0] <= 10 && sizes[1] <= 30 && sizes[2] <= 60;
+  const growing = sizes[2] > sizes[1] && sizes[1] > sizes[0];
+  const sane = withinCaps && growing;
+  assert.ok(sane, `${sizes}`);
+  const manyExits = Generator.build({ seed: 3, rooms: 30, exits: 3 });
+  assert.ok(manyExits.rooms.filter(r => r.exit).length >= 2);
 });
 
 test('generator: ids only, no flavor names', () => {
@@ -104,6 +115,7 @@ test('generator: an entry with a single way out never has it locked', () => {
 test('generator: no leftover keys', () => {
   for(let seed = 1; seed <= 15; seed++) {
     const { model } = Generator.generate({ seed, locks: 3, chests: 2, comboDepth: 2 });
-    assert.deepEqual(Validate.run(model).warnings.filter(w => w.code === 'key-extra'), [], `seed ${seed}`);
+    const extraKeys = Validate.run(model).warnings.filter(w => w.code === 'key-extra');
+    assert.deepEqual(extraKeys, [], `seed ${seed}`);
   }
 });

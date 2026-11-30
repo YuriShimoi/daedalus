@@ -4,11 +4,23 @@ DAE_CORE(DAE => {
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const isPrim = v => v === null || typeof v !== 'object';
   const ident = k => /^[A-Za-z_$][\w$]*$/.test(k);
-  const join = (path, key) => typeof key === 'number' ? `${path}[${key}]` : ident(key) ? (path ? `${path}.${key}` : key) : `${path}[${JSON.stringify(key)}]`;
+  const join = (path, key) => {
+    if(typeof key === 'number') return `${path}[${key}]`;
+    if(!ident(key)) return `${path}[${JSON.stringify(key)}]`;
+    return path ? `${path}.${key}` : key;
+  };
   const HEAD = /^([\w$.-]+|"(?:[^"\\]|\\.)*")?(?:\[(\d+)\])?(?:\{([^}]*)\})?:(?: (.*))?$/;
 
   // sizes used by the layout (the page draws with the same numbers)
-  const CH = 7.2, ROW = 20, HEADER = 28, PAD = 10, MIN_W = 150, MAX_W = 380, GAP_X = 90, GAP_Y = 22, TABLE_ROWS = 60;
+  const CH = 7.2;
+  const ROW = 20;
+  const HEADER = 28;
+  const PAD = 10;
+  const MIN_W = 150;
+  const MAX_W = 380;
+  const GAP_X = 90;
+  const GAP_Y = 22;
+  const TABLE_ROWS = 60;
 
   class ParseError extends Error {
     constructor(msg, line, col = 1) {
@@ -24,7 +36,10 @@ DAE_CORE(DAE => {
     /** 'json' when the text starts like JSON, else 'toon'. */
     static detect(text) {
       const s = text.trimStart();
-      return /^[[{"]/.test(s) || /^(-?\d|true\b|false\b|null\b)/.test(s) && !/^[\w$.-]+(\[\d+\])?(\{[^}]*\})?:/.test(s) ? 'json' : 'toon';
+      const bracketStart = /^[[{"]/.test(s);
+      const literalStart = /^(-?\d|true\b|false\b|null\b)/.test(s);
+      const keyStart = /^[\w$.-]+(\[\d+\])?(\{[^}]*\})?:/.test(s);
+      return bracketStart || (literalStart && !keyStart) ? 'json' : 'toon';
     }
 
     /**
@@ -37,7 +52,9 @@ DAE_CORE(DAE => {
           return { format, value, ranges, error: null };
         }
         let value;
-        try { value = DAE.Toon.decode(text); }
+        try {
+          value = DAE.Toon.decode(text);
+        }
         catch(e) {
           const m = e.message.match(/^line (\d+): (.*)$/);
           throw m ? new ParseError(m[2], +m[1]) : e;
@@ -45,23 +62,36 @@ DAE_CORE(DAE => {
         return { format, value, ranges: Tree.#toonRanges(text), error: null };
       }
       catch(e) {
-        return { format, value: undefined, ranges: new Map(), error: e instanceof ParseError ? e : new ParseError(e.message, 1) };
+        const error = e instanceof ParseError ? e : new ParseError(e.message, 1);
+        return { format, value: undefined, ranges: new Map(), error };
       }
     }
 
     //#region [ JSON with positions ]
     static #json(text) {
       const starts = [0];
-      for(let i = 0; i < text.length; i++) if(text[i] === '\n') starts.push(i + 1);
+      for(let i = 0; i < text.length; i++) {
+        if(text[i] === '\n') starts.push(i + 1);
+      }
       const lineOf = off => {
-        let lo = 0, hi = starts.length - 1;
-        while(lo < hi) { const m = (lo + hi + 1) >> 1; if(starts[m] <= off) lo = m; else hi = m - 1; }
+        let lo = 0;
+        let hi = starts.length - 1;
+        while(lo < hi) {
+          const m = Math.floor((lo + hi + 1) / 2);
+          if(starts[m] <= off) lo = m;
+          else hi = m - 1;
+        }
         return lo + 1;
       };
-      const fail = (msg, at = i) => { const l = lineOf(at); throw new ParseError(msg, l, at - starts[l - 1] + 1); };
+      const fail = (msg, at = i) => {
+        const l = lineOf(at);
+        throw new ParseError(msg, l, at - starts[l - 1] + 1);
+      };
       const ranges = new Map();
       let i = 0;
-      const ws = () => { while(i < text.length && ' \t\n\r'.includes(text[i])) i++; };
+      const ws = () => {
+        while(i < text.length && ' \t\n\r'.includes(text[i])) i++;
+      };
       const str = () => {
         const s = i;
         i++;
@@ -72,15 +102,22 @@ DAE_CORE(DAE => {
         }
         if(i >= text.length) fail('unclosed string', s);
         i++;
-        try { return JSON.parse(text.slice(s, i)); } catch { fail('bad escape in string', s); }
+        try {
+          return JSON.parse(text.slice(s, i));
+        }
+        catch {
+          fail('bad escape in string', s);
+        }
       };
       const value = path => {
         ws();
-        const s = i, c = text[i];
+        const s = i;
+        const c = text[i];
         let v;
         if(c === '{') {
           v = {};
-          i++; ws();
+          i++;
+          ws();
           if(text[i] === '}') i++;
           else for(;;) {
             ws();
@@ -91,29 +128,45 @@ DAE_CORE(DAE => {
             i++;
             v[k] = value(join(path, k));
             ws();
-            if(text[i] === ',') { i++; continue; }
-            if(text[i] === '}') { i++; break; }
+            if(text[i] === ',') {
+              i++;
+              continue;
+            }
+            if(text[i] === '}') {
+              i++;
+              break;
+            }
             fail(i >= text.length ? 'unclosed "{"' : 'expected "," or "}"');
           }
         }
         else if(c === '[') {
           v = [];
-          i++; ws();
+          i++;
+          ws();
           if(text[i] === ']') i++;
           else for(;;) {
             ws();
             if(text[i] === ']') fail('trailing comma');
             v.push(value(join(path, v.length)));
             ws();
-            if(text[i] === ',') { i++; continue; }
-            if(text[i] === ']') { i++; break; }
+            if(text[i] === ',') {
+              i++;
+              continue;
+            }
+            if(text[i] === ']') {
+              i++;
+              break;
+            }
             fail(i >= text.length ? 'unclosed "["' : 'expected "," or "]"');
           }
         }
         else if(c === '"') v = str();
         else {
           const m = text.slice(i).match(/^(-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?|true|false|null)/);
-          if(!m) fail(i >= text.length ? 'unexpected end' : `unexpected "${text[i]}"`);
+          if(!m) {
+            const atEnd = i >= text.length;
+            fail(atEnd ? 'unexpected end' : `unexpected "${text[i]}"`);
+          }
           i += m[0].length;
           v = JSON.parse(m[0]);
         }
@@ -133,14 +186,16 @@ DAE_CORE(DAE => {
       const lines = [];
       text.replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
         if(!raw.trim() || raw.trimStart().startsWith('#')) return;
-        lines.push({ n: i + 1, depth: (raw.length - raw.trimStart().length) / 2, text: raw.trim() });
+        const indent = raw.length - raw.trimStart().length;
+        lines.push({ n: i + 1, depth: indent / 2, text: raw.trim() });
       });
       const ranges = new Map();
       let i = 0;
       const keyOf = k => k.startsWith('"') ? JSON.parse(k) : k;
       const readObject = (depth, path) => {
         while(i < lines.length && lines[i].depth === depth && !lines[i].text.startsWith('- ')) {
-          const line = lines[i++], m = line.text.match(HEAD);
+          const line = lines[i++];
+          const m = line.text.match(HEAD);
           if(!m?.[1]) break;
           const p = join(path, keyOf(m[1]));
           readValue(line, depth, m, p);
@@ -155,7 +210,10 @@ DAE_CORE(DAE => {
         }
         const n = +count;
         if(fields !== undefined) {
-          for(let r = 0; r < n && i < lines.length; r++) { const row = lines[i++]; ranges.set(join(path, r), [row.n, row.n]); }
+          for(let r = 0; r < n && i < lines.length; r++) {
+            const row = lines[i++];
+            ranges.set(join(path, r), [row.n, row.n]);
+          }
           return;
         }
         if(rest !== undefined) {
@@ -167,10 +225,22 @@ DAE_CORE(DAE => {
       const readList = (depth, path) => {
         let k = 0;
         while(i < lines.length && lines[i].depth === depth && lines[i].text.startsWith('- ')) {
-          const line = lines[i], body = line.text.slice(2), m = body.match(HEAD), p = join(path, k++);
-          if(!m) i++;
-          else if(m[1] === undefined) { i++; readValue(line, depth, m, p); }
-          else { line.text = body; line.depth = depth + 1; readObject(depth + 1, p); }
+          const line = lines[i];
+          const body = line.text.slice(2);
+          const m = body.match(HEAD);
+          const p = join(path, k++);
+          if(!m) {
+            i++;
+          }
+          else if(m[1] === undefined) {
+            i++;
+            readValue(line, depth, m, p);
+          }
+          else {
+            line.text = body;
+            line.depth = depth + 1;
+            readObject(depth + 1, p);
+          }
           ranges.set(p, [line.n, lines[i - 1].n]);
         }
       };
@@ -209,7 +279,9 @@ DAE_CORE(DAE => {
     }
 
     static type(v) {
-      return v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+      if(v === null) return 'null';
+      if(Array.isArray(v)) return 'array';
+      return typeof v;
     }
 
     static show(v) {
@@ -218,20 +290,27 @@ DAE_CORE(DAE => {
     }
 
     /**
-     * Value -> cards. Card: { id, path, key, kind: object|array|table|value, depth, rows, cols?, parent, row (row index in the parent), children: [card ids] }.
+     * Value -> cards. Card: { id, path, key, kind: object|array|table|value, depth, rows, cols?,
+     * parent, row (row index in the parent), children: [card ids] }.
      * Row: { key, value?, type, child? (card id), path }.
      */
     static cards(value) {
       const cards = [];
       const add = (v, key, path, depth, parent, row) => {
         const id = cards.length;
-        const kind = Tree.isTable(v) ? 'table' : Array.isArray(v) ? 'array' : isObj(v) ? 'object' : 'value';
+        const kind = Tree.#kindOf(v);
         const card = { id, path, key, kind, depth, parent, row, rows: [], children: [] };
         cards.push(card);
-        if(kind === 'value') { card.rows.push({ key: '', value: v, type: Tree.type(v), path }); return id; }
+        if(kind === 'value') {
+          card.rows.push({ key: '', value: v, type: Tree.type(v), path });
+          return id;
+        }
         if(kind === 'table') {
           card.cols = Tree.columns(v);
-          v.forEach((o, i) => card.rows.push({ key: i, cells: card.cols.map(c => o[c]), path: join(path, i) }));
+          v.forEach((o, i) => {
+            const cells = card.cols.map(c => o[c]);
+            card.rows.push({ key: i, cells, path: join(path, i) });
+          });
           return id;
         }
         const entries = Array.isArray(v) ? v.map((x, i) => [i, x]) : Object.entries(v);
@@ -240,7 +319,8 @@ DAE_CORE(DAE => {
           if(isPrim(x)) card.rows.push({ key: k, value: x, type: Tree.type(x), path: p });
           else {
             const r = card.rows.length;
-            card.rows.push({ key: k, type: Tree.type(x), size: Array.isArray(x) ? x.length : Object.keys(x).length, path: p, child: -1 });
+            const size = Array.isArray(x) ? x.length : Object.keys(x).length;
+            card.rows.push({ key: k, type: Tree.type(x), size, path: p, child: -1 });
             const cid = add(x, k, p, depth + 1, id, r);
             card.rows[r].child = cid;
             card.children.push(cid);
@@ -252,17 +332,38 @@ DAE_CORE(DAE => {
       return cards;
     }
 
+    static #kindOf(v) {
+      if(Tree.isTable(v)) return 'table';
+      if(Array.isArray(v)) return 'array';
+      if(isObj(v)) return 'object';
+      return 'value';
+    }
+
     /** Width / height of a card for the layout. */
     static size(card) {
       if(card.kind === 'table') {
         const rows = card.rows.slice(0, TABLE_ROWS);
-        const widths = card.cols.map((c, j) => Math.max(c.length, ...rows.map(r => Tree.show(r.cells[j]).length)));
-        const w = Math.min(MAX_W * 1.6, Math.max(MIN_W, (widths.reduce((s, x) => s + Math.min(x, 24), 0) + 4) * CH + card.cols.length * 14 + PAD * 2));
-        return { w, h: HEADER + ROW * (Math.min(card.rows.length, TABLE_ROWS) + 1 + (card.rows.length > TABLE_ROWS ? 1 : 0)) + 8, colW: widths.map(x => Math.min(x, 24) * CH + 14) };
+        const widths = card.cols.map((c, j) => {
+          const cellLengths = rows.map(r => Tree.show(r.cells[j]).length);
+          return Math.max(c.length, ...cellLengths);
+        });
+        const textChars = widths.reduce((sum, x) => sum + Math.min(x, 24), 0) + 4;
+        const wanted = textChars * CH + card.cols.length * 14 + PAD * 2;
+        const w = Math.min(MAX_W * 1.6, Math.max(MIN_W, wanted));
+        const shown = Math.min(card.rows.length, TABLE_ROWS);
+        const moreRow = card.rows.length > TABLE_ROWS ? 1 : 0;
+        const h = HEADER + ROW * (shown + 1 + moreRow) + 8;
+        const colW = widths.map(x => Math.min(x, 24) * CH + 14);
+        return { w, h, colW };
       }
       let wide = String(card.key).length + 16;
-      for(const r of card.rows) wide = Math.max(wide, String(r.key).length + Tree.show(r.value ?? '').slice(0, 40).length + 6 + (r.child !== undefined ? 6 : 0));
-      return { w: Math.min(MAX_W, Math.max(MIN_W, wide * CH + PAD * 2)), h: HEADER + ROW * card.rows.length + 8 };
+      for(const r of card.rows) {
+        const valueChars = Tree.show(r.value ?? '').slice(0, 40).length;
+        const childExtra = r.child !== undefined ? 6 : 0;
+        wide = Math.max(wide, String(r.key).length + valueChars + 6 + childExtra);
+      }
+      const w = Math.min(MAX_W, Math.max(MIN_W, wide * CH + PAD * 2));
+      return { w, h: HEADER + ROW * card.rows.length + 8 };
     }
 
     /**
@@ -270,7 +371,9 @@ DAE_CORE(DAE => {
      * @returns {{pos: Map<id, {x, y, w, h}>, bounds: {x, y, w, h}}}
      */
     static layout(cards, { root = 0, hidden = new Set() } = {}) {
-      const pos = new Map(), span = new Map(), colW = [];
+      const pos = new Map();
+      const span = new Map();
+      const colW = [];
       const visKids = c => (hidden.has(c.id) ? [] : c.children.map(i => cards[i]));
       const measure = (c, d) => {
         const s = Tree.size(c);
@@ -278,17 +381,23 @@ DAE_CORE(DAE => {
         colW[d] = Math.max(colW[d] ?? 0, s.w);
         const kids = visKids(c);
         let sum = 0;
-        kids.forEach((k, i) => { sum += measure(k, d + 1) + (i ? GAP_Y : 0); });
+        kids.forEach((k, i) => {
+          sum += measure(k, d + 1) + (i ? GAP_Y : 0);
+        });
         span.set(c.id, Math.max(s.h, sum));
         return span.get(c.id);
       };
       const place = (c, top) => {
-        const p = pos.get(c.id), sp = span.get(c.id);
+        const p = pos.get(c.id);
+        const sp = span.get(c.id);
         p.y = top + (sp - p.h) / 2;
         const kids = visKids(c);
         const sum = kids.reduce((s, k, i) => s + span.get(k.id) + (i ? GAP_Y : 0), 0);
         let y = top + (sp - sum) / 2;
-        for(const k of kids) { place(k, y); y += span.get(k.id) + GAP_Y; }
+        for(const k of kids) {
+          place(k, y);
+          y += span.get(k.id) + GAP_Y;
+        }
       };
       const r = cards[root];
       if(!r) return { pos, bounds: { x: 0, y: 0, w: 0, h: 0 } };
@@ -304,7 +413,10 @@ DAE_CORE(DAE => {
     /** Cards below `id` (all depths). */
     static descendants(cards, id) {
       let n = 0;
-      const walk = c => c.children.forEach(k => { n++; walk(cards[k]); });
+      const walk = c => c.children.forEach(k => {
+        n++;
+        walk(cards[k]);
+      });
       walk(cards[id]);
       return n;
     }
@@ -315,9 +427,14 @@ DAE_CORE(DAE => {
       if(!q) return [];
       const out = [];
       for(const c of cards) {
-        if(c.parent >= 0 && String(c.key).toLowerCase().includes(q)) out.push({ card: c.id, row: -1 });
+        if(c.parent >= 0 && String(c.key).toLowerCase().includes(q)) {
+          out.push({ card: c.id, row: -1 });
+        }
         c.rows.forEach((r, i) => {
-          const hay = r.cells ? r.cells.map(Tree.show).join(' ') : `${r.child === undefined ? r.key : ''} ${Tree.show(r.value ?? '')}`;
+          const keyPart = r.child === undefined ? r.key : '';
+          const hay = r.cells
+            ? r.cells.map(Tree.show).join(' ')
+            : `${keyPart} ${Tree.show(r.value ?? '')}`;
           if(hay.toLowerCase().includes(q)) out.push({ card: c.id, row: i });
         });
       }
@@ -337,8 +454,14 @@ DAE_CORE(DAE => {
 
     /** Path of the deepest node whose range holds `line`. */
     static pathAt(ranges, line) {
-      let best = '', size = Infinity;
-      for(const [p, [a, b]] of ranges) if(line >= a && line <= b && b - a <= size) { best = p; size = b - a; }
+      let best = '';
+      let size = Infinity;
+      for(const [p, [a, b]] of ranges) {
+        if(line >= a && line <= b && b - a <= size) {
+          best = p;
+          size = b - a;
+        }
+      }
       return best;
     }
 
@@ -346,8 +469,14 @@ DAE_CORE(DAE => {
       const s = { objects: 0, arrays: 0, values: 0, depth: 0 };
       const walk = (v, d) => {
         s.depth = Math.max(s.depth, d);
-        if(Array.isArray(v)) { s.arrays++; v.forEach(x => walk(x, d + 1)); }
-        else if(isObj(v)) { s.objects++; Object.values(v).forEach(x => walk(x, d + 1)); }
+        if(Array.isArray(v)) {
+          s.arrays++;
+          v.forEach(x => walk(x, d + 1));
+        }
+        else if(isObj(v)) {
+          s.objects++;
+          Object.values(v).forEach(x => walk(x, d + 1));
+        }
         else s.values++;
       };
       walk(value, 0);
@@ -358,7 +487,11 @@ DAE_CORE(DAE => {
     /** Value at a path written by join() (for "copy value"). */
     static get(value, path) {
       if(!path) return value;
-      const parts = [...path.matchAll(/(?:^|\.)([A-Za-z_$][\w$]*)|\[(\d+)\]|\[("(?:[^"\\]|\\.)*")\]/g)].map(m => m[1] ?? (m[2] !== undefined ? +m[2] : JSON.parse(m[3])));
+      const token = /(?:^|\.)([A-Za-z_$][\w$]*)|\[(\d+)\]|\[("(?:[^"\\]|\\.)*")\]/g;
+      const parts = [...path.matchAll(token)].map(m => {
+        if(m[1] !== undefined) return m[1];
+        return m[2] !== undefined ? +m[2] : JSON.parse(m[3]);
+      });
       return parts.reduce((v, k) => v?.[k], value);
     }
     //#endregion

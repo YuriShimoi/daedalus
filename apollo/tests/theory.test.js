@@ -43,7 +43,8 @@ test('binding moves a code, tuning offsets and Hz overrides', () => {
 });
 
 test('normalize keeps a custom template and fills gaps', () => {
-  const t = Keymap.normalize({ name: 'mine', root: 36, keys: [{ code: 'KeyA', note: 40, cents: '5' }, {}] });
+  const keys = [{ code: 'KeyA', note: 40, cents: '5' }, {}];
+  const t = Keymap.normalize({ name: 'mine', root: 36, keys });
   assert.strictEqual(t.name, 'mine');
   assert.strictEqual(t.keys[0].cents, 5);
   assert.strictEqual(t.keys[1].note, 37);

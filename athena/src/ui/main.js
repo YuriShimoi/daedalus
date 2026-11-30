@@ -4,7 +4,8 @@ class App {
   static fileName = 'untitled.toon';
   static dirty = false;
   static history = new DAE.History(100);
-  static pos = new Map();          // room id -> {x, y}, kept across edits (layout only on load / re-layout)
+  // room id -> {x, y}, kept across edits (layout only on load / re-layout)
+  static pos = new Map();
   static selected = null;          // room or passage id
   static tab = 'room';
   static issues = { errors: [], warnings: [] };
@@ -25,7 +26,9 @@ class App {
     App.load(App.starter(), 'untitled.toon');
     const handed = DAE.Handoff.take();   // a map sent from Hestia (?open=)
     if(handed) Files.openText(handed.text, handed.name);
-    window.addEventListener('beforeunload', e => { if(App.dirty) e.preventDefault(); });
+    window.addEventListener('beforeunload', e => {
+      if(App.dirty) e.preventDefault();
+    });
   }
 
   /** A small map to start from. */
@@ -36,8 +39,12 @@ class App {
   //#region [ Model changes ]
   /** Replaces the model (open, new, generate): saved positions or a fresh layout, history cleared. */
   static load(model, name) {
-    const saved = new Map(model.rooms.filter(r => r.x != null && r.y != null).map(r => [r.id, { x: r.x, y: r.y }]));
-    model.rooms.forEach(r => { r.x = r.y = null; });   // positions live in App.pos while editing, written back on save
+    const placed = model.rooms.filter(r => r.x != null && r.y != null);
+    const saved = new Map(placed.map(r => [r.id, { x: r.x, y: r.y }]));
+    // positions live in App.pos while editing, written back on save
+    model.rooms.forEach(r => {
+      r.x = r.y = null;
+    });
     App.model = model;
     App.fileName = name ?? App.fileName;
     App.history.clear();
@@ -84,7 +91,10 @@ class App {
     const m = DAE.Model.clone(App.model);
     m.rooms.forEach(r => {
       const p = App.pos.get(r.id);
-      if(p) { r.x = Math.round(p.x); r.y = Math.round(p.y); }
+      if(p) {
+        r.x = Math.round(p.x);
+        r.y = Math.round(p.y);
+      }
     });
     return m;
   }
@@ -100,10 +110,15 @@ class App {
   /** After any change: validate, place new rooms, redraw everything. */
   static changed() {
     App.issues = DAE.Validate.run(App.model);
-    for(const r of App.model.rooms) if(!App.pos.has(r.id)) App.pos.set(r.id, App.#freeSpot());
-    for(const id of [...App.pos.keys()]) if(!App.model.rooms.some(r => r.id === id)) App.pos.delete(id);
-    if(App.selected && !App.model.rooms.some(r => r.id === App.selected) && !App.model.passages.some(g => g.id === App.selected))
-      App.selected = null;
+    for(const r of App.model.rooms) {
+      if(!App.pos.has(r.id)) App.pos.set(r.id, App.#freeSpot());
+    }
+    for(const id of [...App.pos.keys()]) {
+      if(!App.model.rooms.some(r => r.id === id)) App.pos.delete(id);
+    }
+    const isRoom = App.model.rooms.some(r => r.id === App.selected);
+    const isPassage = App.model.passages.some(g => g.id === App.selected);
+    if(App.selected && !isRoom && !isPassage) App.selected = null;
     App.#issuesChip();
     App.historyButtons();
     App.render();
@@ -144,20 +159,32 @@ class App {
   static #issuesChip() {
     const $c = document.getElementById('issues');
     const { errors, warnings } = App.issues;
-    $c.className = 'chip ' + (errors.length ? 'bad' : warnings.length ? 'warn' : 'good');
+    let level = 'good';
+    if(errors.length) level = 'bad';
+    else if(warnings.length) level = 'warn';
+    $c.className = 'chip ' + level;
     $c.innerHTML = errors.length ? `${DAE.Icons.html('circle-xmark')} ${errors.length} error${errors.length > 1 ? 's' : ''}`
       : warnings.length ? `${DAE.Icons.html('triangle-exclamation')} ${warnings.length} warning${warnings.length > 1 ? 's' : ''}`
       : `${DAE.Icons.html('circle-check')} valid`;
-    $c.title = [...errors.map(e => 'error: ' + e.msg), ...warnings.map(w => 'warning: ' + w.msg)].join('\n');
+    const lines = [
+      ...errors.map(e => 'error: ' + e.msg),
+      ...warnings.map(w => 'warning: ' + w.msg)
+    ];
+    $c.title = lines.join('\n');
   }
   //#endregion
 
   //#region [ Drawing ]
   static render() {
     const issueIds = new Set(App.issues.errors.map(e => e.at));
-    const marks = new Set([...App.marks, ...[...issueIds].filter(id => App.pos.has(id) || App.model.passages.some(g => g.id === id))]);
+    const onMap = id => App.pos.has(id) || App.model.passages.some(g => g.id === id);
+    const marks = new Set([...App.marks, ...[...issueIds].filter(onMap)]);
     Graph.draw(App.model, {
-      layout: App.#layout(), selected: App.selected, route: App.route, state: App.view?.state, marks,
+      layout: App.#layout(),
+      selected: App.selected,
+      route: App.route,
+      state: App.view?.state,
+      marks,
     });
   }
 
@@ -177,7 +204,9 @@ class App {
       return;
     }
     App.selected = id;
-    if(id && App.mode === 'edit') App.tab = App.model.passages.some(g => g.id === id) ? 'passage' : 'room';
+    if(id && App.mode === 'edit') {
+      App.tab = App.model.passages.some(g => g.id === id) ? 'passage' : 'room';
+    }
     App.render();
     Inspector.render();
   }
@@ -187,12 +216,25 @@ class App {
   static #toolbar() {
     const I = DAE.Icons.html;
     const groups = [
-      [['new', 'plus', 'New', () => Files.newMap()], ['open', 'folder-open', 'Open', () => Files.open()],
-        ['save', 'floppy-disk', 'Save', () => Files.save()], ['saveas', 'file-export', 'Save as', () => Files.save(true)]],
-      [['gen', 'wand-magic-sparkles', 'Generate', () => Files.generateDialog()], ['reroll', 'dice', '', () => Files.reroll(), 'New map: same settings, new seed']],
-      [['check', 'circle-check', 'Quick check', () => SolverPanel.quickCheck()], ['solve', 'route', 'Solve', () => SolverPanel.solve()],
-        ['play', 'person-walking', 'Play', () => Play.toggle()]],
-      [['undo', 'rotate-left', '', () => App.undo(), 'Undo (Ctrl+Z)'], ['redo', 'rotate-right', '', () => App.redo(), 'Redo (Ctrl+Y)']],
+      [
+        ['new', 'plus', 'New', () => Files.newMap()],
+        ['open', 'folder-open', 'Open', () => Files.open()],
+        ['save', 'floppy-disk', 'Save', () => Files.save()],
+        ['saveas', 'file-export', 'Save as', () => Files.save(true)]
+      ],
+      [
+        ['gen', 'wand-magic-sparkles', 'Generate', () => Files.generateDialog()],
+        ['reroll', 'dice', '', () => Files.reroll(), 'New map: same settings, new seed']
+      ],
+      [
+        ['check', 'circle-check', 'Quick check', () => SolverPanel.quickCheck()],
+        ['solve', 'route', 'Solve', () => SolverPanel.solve()],
+        ['play', 'person-walking', 'Play', () => Play.toggle()]
+      ],
+      [
+        ['undo', 'rotate-left', '', () => App.undo(), 'Undo (Ctrl+Z)'],
+        ['redo', 'rotate-right', '', () => App.redo(), 'Redo (Ctrl+Y)']
+      ],
     ];
     const $bar = document.getElementById('toolbar');
     groups.forEach((group, gi) => {
@@ -207,8 +249,12 @@ class App {
         $bar.append($b);
       }
     });
-    const tools = [['magnifying-glass-plus', 'Zoom in', () => Graph.zoom(1.25)], ['magnifying-glass-minus', 'Zoom out', () => Graph.zoom(0.8)],
-      ['crosshairs', 'Fit', () => Graph.fit()], ['sitemap', 'Re-layout', () => App.relayout()]];
+    const tools = [
+      ['magnifying-glass-plus', 'Zoom in', () => Graph.zoom(1.25)],
+      ['magnifying-glass-minus', 'Zoom out', () => Graph.zoom(0.8)],
+      ['crosshairs', 'Fit', () => Graph.fit()],
+      ['sitemap', 'Re-layout', () => App.relayout()]
+    ];
     const $tools = document.getElementById('canvas-tools');
     for(const [icon, title, fn] of tools) {
       const $b = document.createElement('button');
@@ -223,14 +269,24 @@ class App {
   static #keys() {
     document.addEventListener('keydown', e => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '');
+      const isDelete = e.key === 'Delete' || e.key === 'Backspace';
       if(e.ctrlKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         Files.save(e.shiftKey);
       }
       else if(typing) return;
-      else if(e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); App.mode === 'play' ? Play.back() : App.undo(); }
-      else if(e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); App.redo(); }
-      else if((e.key === 'Delete' || e.key === 'Backspace') && App.selected && App.mode === 'edit') Inspector.deleteSelected();
+      else if(e.ctrlKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if(App.mode === 'play') Play.back();
+        else App.undo();
+      }
+      else if(e.ctrlKey && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        App.redo();
+      }
+      else if(isDelete && App.selected && App.mode === 'edit') {
+        Inspector.deleteSelected();
+      }
       else if(e.key === 'Escape' && App.mode === 'play') Play.stop();
       else if(e.key === 'Escape' && Playback.steps) SolverPanel.leave();
     });

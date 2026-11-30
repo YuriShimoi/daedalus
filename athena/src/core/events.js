@@ -50,14 +50,22 @@ DAE_CORE(DAE => {
         }
         case 'fx+':
         case 'fx-':
-          if(a.target === 'player') (a.op === 'fx+' ? Effects.addPlayer : Effects.delPlayer)(ctx, s, a.v);
-          else Events.foes(ctx, s, a.target, true).forEach(({ f }) => (a.op === 'fx+' ? Effects.addFoe : Effects.delFoe)(ctx, f, a.v));
+          if(a.target === 'player') {
+            const apply = a.op === 'fx+' ? Effects.addPlayer : Effects.delPlayer;
+            apply(ctx, s, a.v);
+          }
+          else {
+            const apply = a.op === 'fx+' ? Effects.addFoe : Effects.delFoe;
+            Events.foes(ctx, s, a.target, true).forEach(({ f }) => apply(ctx, f, a.v));
+          }
           break;
         case 'spawn':
           Rules.spawn(ctx, s, a.v, a.room, a.wave);
           break;
         case 'kill':
-          Events.foes(ctx, s, a.v, true).forEach(({ room, f }) => Rules.killFoe(ctx, s, room, f, log));
+          Events.foes(ctx, s, a.v, true).forEach(({ room, f }) => {
+            Rules.killFoe(ctx, s, room, f, log);
+          });
           break;
       }
     }

@@ -16,7 +16,14 @@ test('TOON round trip keeps everything (song, notes, keyboard tuning, sounds)', 
   p.keyboard = Keymap.make('One row');
   p.keyboard.keys[2].cents = 7;
   p.keyboard.keys[3].hz = 301.5;
-  p.sfx.push(Sfxr.normalize({ id: 10, name: 'coin, big', gen: 'pickup', seed: 5, params: Sfxr.generate('pickup', 5), locks: ['duty'] }));
+  p.sfx.push(Sfxr.normalize({
+    id: 10,
+    name: 'coin, big',
+    gen: 'pickup',
+    seed: 5,
+    params: Sfxr.generate('pickup', 5),
+    locks: ['duty'],
+  }));
   p.mixes.push({ id: 11, name: 'mix', layers: [{ sfx: 10, delay: 30, vol: 80 }] });
   p.sets.push({ id: 12, name: 'set', items: [10, 11] });
   p.level.music = 'full';
@@ -29,7 +36,11 @@ test('TOON round trip keeps everything (song, notes, keyboard tuning, sounds)', 
 });
 
 test('normalize drops clips of foreign patterns and clamps values', () => {
-  const p = Project.normalize({ song: { bpm: 999, bars: 4 }, tracks: [{ id: 1, kind: 'melodic', clips: [5, 0, 0, 0] }], patterns: [{ id: 5, track: 2 }] });
+  const p = Project.normalize({
+    song: { bpm: 999, bars: 4 },
+    tracks: [{ id: 1, kind: 'melodic', clips: [5, 0, 0, 0] }],
+    patterns: [{ id: 5, track: 2 }],
+  });
   assert.strictEqual(p.song.bpm, 300);
   assert.deepStrictEqual(p.tracks[0].clips, [0, 0, 0, 0]);
   assert.strictEqual(p.patterns.length, 0);

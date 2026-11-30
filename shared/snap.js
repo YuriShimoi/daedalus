@@ -10,13 +10,21 @@
      * Per axis: the nearest edge / center of a target within `tol`, else the grid (grid 0: none).
      */
     static move(box, raw, targets, { tol = 7, grid = 24 } = {}) {
-      const b = { x: box.x + raw.x, y: box.y + raw.y, w: box.w, h: box.h }, off = { ...raw }, guides = [];
+      const b = { x: box.x + raw.x, y: box.y + raw.y, w: box.w, h: box.h };
+      const off = { ...raw };
+      const guides = [];
       for(const ax of ['x', 'y']) {
-        const [p, sz, cross, csz] = AX[ax], mine = [b[p], b[p] + b[sz] / 2, b[p] + b[sz]];
+        const [p, sz, cross, csz] = AX[ax];
+        const mine = [b[p], b[p] + b[sz] / 2, b[p] + b[sz]];
         let best = null;
-        for(const o of targets) for(const t of [o[p], o[p] + o[sz] / 2, o[p] + o[sz]]) for(const m of mine) {
-          const d = t - m;
-          if(Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t, o };
+        for(const o of targets) {
+          for(const t of [o[p], o[p] + o[sz] / 2, o[p] + o[sz]]) {
+            for(const m of mine) {
+              const d = t - m;
+              const closer = !best || Math.abs(d) < Math.abs(best.d);
+              if(Math.abs(d) <= tol && closer) best = { d, t, o };
+            }
+          }
         }
         if(best) {
           off[ax] += best.d;
@@ -31,13 +39,20 @@
     static value(v, ax, targets, box, { tol = 7, grid = 24 } = {}) {
       const [p, sz, cross, csz] = AX[ax];
       let best = null;
-      for(const o of targets) for(const t of [o[p], o[p] + o[sz] / 2, o[p] + o[sz]]) if(Math.abs(t - v) <= tol && (!best || Math.abs(t - v) < Math.abs(best.t - v))) best = { t, o };
+      for(const o of targets) {
+        for(const t of [o[p], o[p] + o[sz] / 2, o[p] + o[sz]]) {
+          const closer = !best || Math.abs(t - v) < Math.abs(best.t - v);
+          if(Math.abs(t - v) <= tol && closer) best = { t, o };
+        }
+      }
       if(!best) return { v: grid ? Math.round(v / grid) * grid : v, guide: null };
       return { v: best.t, guide: Snap.#guide(ax, best.t, box, best.o, cross, csz) };
     }
 
     static #guide(ax, at, a, b, cross, csz) {
-      return { ax, at, lo: Math.min(a[cross], b[cross]), hi: Math.max(a[cross] + a[csz], b[cross] + b[csz]) };
+      const lo = Math.min(a[cross], b[cross]);
+      const hi = Math.max(a[cross] + a[csz], b[cross] + b[csz]);
+      return { ax, at, lo, hi };
     }
   }
 

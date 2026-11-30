@@ -2,7 +2,11 @@
 // Rules.init(model) -> state; Rules.actions(model, s) -> legal actions;
 // Rules.apply(model, s, action) -> { state, log } (a new state; throws on an illegal action).
 DAE_CORE(DAE => {
-  const byEntry = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : (a.u ?? 1e9) - (b.u ?? 1e9) || (a.k ?? 1e9) - (b.k ?? 1e9);
+  const byEntry = (a, b) => {
+    if(a.id < b.id) return -1;
+    if(a.id > b.id) return 1;
+    return (a.u ?? 1e9) - (b.u ?? 1e9) || (a.k ?? 1e9) - (b.k ?? 1e9);
+  };
   const MAX_EXCHANGES = 10000;
   const ent = e => e.u === null && e.k === null ? e.id : `${e.id}/${e.u}/${e.k}`;
   // arrays copied during the current apply() (copy-on-write for room floors and enemies)
@@ -23,7 +27,10 @@ DAE_CORE(DAE => {
         if(g.dir === 'both') adj.get(g.b)?.push({ to: g.a, g });
       });
       const evByRoom = new Map();
-      model.events.forEach(e => (evByRoom.get(e.room) ?? evByRoom.set(e.room, []).get(e.room)).push(e));
+      model.events.forEach(e => {
+        const list = evByRoom.get(e.room) ?? evByRoom.set(e.room, []).get(e.room);
+        list.push(e);
+      });
       const usable = new Set(model.items.filter(t => t.heal > 0 || t.delFx.length
         || t.addFx.some(id => ix.effects.get(id)?.dur !== 'equip')).map(t => t.id));
       c = {
@@ -89,7 +96,11 @@ DAE_CORE(DAE => {
         ...s, slots, floor: { ...s.floor }, foes: { ...s.foes }, fight: s.fight && { ...s.fight },
         bag: s.bag.map(e => ({ ...e })), fx: s.fx.map(f => ({ ...f })),
         spawnN: { ...s.spawnN }, dead_: { ...s.dead_ }, visits: { ...s.visits },
-        opened: [...s.opened], sealed: [...s.sealed], looted: [...s.looted], fired: [...s.fired], seen: [...s.seen],
+        opened: [...s.opened],
+        sealed: [...s.sealed],
+        looted: [...s.looted],
+        fired: [...s.fired],
+        seen: [...s.seen],
       };
     }
 
@@ -97,23 +108,38 @@ DAE_CORE(DAE => {
     static sig(s) {
       const slots = [];
       for(const k in s.slots) slots.push(s.slots[k] ? ent(s.slots[k]) : '-');
-      const floor = Object.keys(s.floor).sort().map(k => k + ':' + s.floor[k].map(ent).join(',')).join(';');
-      const foes = Object.keys(s.foes).sort().map(k => k + ':' + s.foes[k].map(f => `${f.iid}/${f.hp}/${f.wave}/${f.fx.join('+')}`).join(',')).join(';');
-      return [s.room, s.dead ? 1 : 0, s.won ? 1 : 0, s.fight ? s.fight.wave + (s.fight.turn ? 't' : '') : '', slots.join(','),
-        s.bag.map(ent).join(','), s.fx.map(f => f.id + '/' + f.t).join(','), floor, foes, Object.keys(s.dead_).sort().join(','),
-        s.opened.join(','), s.sealed.join(','), s.looted.join(','), s.fired.join(','), s.seen.join(',')].join('|');
+      const floorOf = k => k + ':' + s.floor[k].map(ent).join(',');
+      const floor = Object.keys(s.floor).sort().map(floorOf).join(';');
+      const foeText = f => `${f.iid}/${f.hp}/${f.wave}/${f.fx.join('+')}`;
+      const foesOf = k => k + ':' + s.foes[k].map(foeText).join(',');
+      const foes = Object.keys(s.foes).sort().map(foesOf).join(';');
+      let fight = '';
+      if(s.fight) fight = s.fight.wave + (s.fight.turn ? 't' : '');
+      const dead = s.dead ? 1 : 0;
+      const won = s.won ? 1 : 0;
+      return [
+        s.room, dead, won, fight, slots.join(','),
+        s.bag.map(ent).join(','), s.fx.map(f => f.id + '/' + f.t).join(','), floor, foes,
+        Object.keys(s.dead_).sort().join(','),
+        s.opened.join(','), s.sealed.join(','), s.looted.join(','), s.fired.join(','),
+        s.seen.join(',')
+      ].join('|');
     }
 
     /** Canonical text of a state; `full` adds visits and steps. */
     static key(s, full = false) {
       let k = Rules.sig(s) + '#' + s.hp;
-      if(full) k += '#' + Object.keys(s.visits).sort().map(r => r + s.visits[r]).join(',') + '#' + s.steps;
+      if(full) {
+        const visits = Object.keys(s.visits).sort().map(r => r + s.visits[r]).join(',');
+        k += '#' + visits + '#' + s.steps;
+      }
       return k;
     }
 
     /** 52-bit FNV-1a style hash of a string, as a short base-36 string. */
     static hash(str) {
-      let a = 2166136261, b = 0x9747b28c;
+      let a = 2166136261;
+      let b = 0x9747b28c;
       for(let i = 0; i < str.length; i++) {
         const c = str.charCodeAt(i);
         a = Math.imul(a ^ c, 16777619);
@@ -135,7 +161,10 @@ DAE_CORE(DAE => {
       let list = s.foes[room];
       if(!OWN) return list ?? (s.foes[room] = []);
       if(!list) OWN.add(list = s.foes[room] = []);
-      else if(!OWN.has(list)) OWN.add(list = s.foes[room] = list.map(f => ({ ...f, fx: [...f.fx] })));
+      else if(!OWN.has(list)) {
+        list = s.foes[room] = list.map(f => ({ ...f, fx: [...f.fx] }));
+        OWN.add(list);
+      }
       return list;
     }
     //#endregion
@@ -211,7 +240,10 @@ DAE_CORE(DAE => {
 
     //#region [ Conditions, locks, foes ]
     static #keyHolders(ctx, s, color) {
-      return Rules.held(s).filter(h => ctx.ix.items.get(h.e.id).key === color && (h.e.k === null || h.e.k > 0));
+      return Rules.held(s).filter(h => {
+        const matches = ctx.ix.items.get(h.e.id).key === color;
+        return matches && (h.e.k === null || h.e.k > 0);
+      });
     }
 
     static cond(ctx, s, c) {
@@ -303,7 +335,9 @@ DAE_CORE(DAE => {
         return 'dead';
       }
       target.hp -= Math.max(1, ps.str - Effects.foe(ctx, target).def);
-      for(const e of Object.values(s.slots)) if(e) ctx.ix.items.get(e.id).onHit.forEach(id => Effects.addFoe(ctx, target, id));
+      for(const e of Object.values(s.slots)) {
+        if(e) ctx.ix.items.get(e.id).onHit.forEach(id => Effects.addFoe(ctx, target, id));
+      }
       if(target.hp <= 0) Rules.killFoe(ctx, s, s.room, target, log);
       const rest = (s.foes[s.room] ?? []).filter(f => f.wave === wave);
       if(!rest.length) return 'cleared';
@@ -371,7 +405,9 @@ DAE_CORE(DAE => {
         if(!ctx.usable.has(id)) continue;
         const t = ctx.ix.items.get(id);
         if(t.target === 'self') out.push({ a: 'use', item: id });
-        else if(s.fight && t.target === 'one') foes.forEach(f => out.push({ a: 'use', item: id, target: f.iid }));
+        else if(s.fight && t.target === 'one') {
+          foes.forEach(f => out.push({ a: 'use', item: id, target: f.iid }));
+        }
         else if(s.fight) out.push({ a: 'use', item: id });
       }
       if(s.fight) {
@@ -380,23 +416,38 @@ DAE_CORE(DAE => {
         return out;
       }
 
-      for(const { to, g } of ctx.adj.get(s.room) ?? [])
-        if(Rules.lockOk(ctx, s, g.id, g.lock) && !out.some(x => x.a === 'move' && x.to === to)) out.push({ a: 'move', to });
+      for(const { to, g } of ctx.adj.get(s.room) ?? []) {
+        const listed = out.some(x => x.a === 'move' && x.to === to);
+        if(Rules.lockOk(ctx, s, g.id, g.lock) && !listed) out.push({ a: 'move', to });
+      }
       for(const id of new Set((s.floor[s.room] ?? []).map(e => e.id))) {
-        if(inv) { out.push({ a: 'take', item: id }); continue; }
+        if(inv) {
+          out.push({ a: 'take', item: id });
+          continue;
+        }
         const slots = Rules.#allowedSlots(ctx, id);
         if(slots.some(k => !s.slots[k])) out.push({ a: 'take', item: id });
-        else slots.filter(k => ctx.slotMode.get(k) !== 'fixed').forEach(k => out.push({ a: 'take', item: id, slot: k }));
+        else {
+          const open = slots.filter(k => ctx.slotMode.get(k) !== 'fixed');
+          open.forEach(k => out.push({ a: 'take', item: id, slot: k }));
+        }
       }
       Rules.#equipActions(ctx, s, out);
-      for(const h of Rules.held(s))
-        if(h.where === 'bag' || ctx.slotMode.get(h.where) !== 'fixed')
-          if(!out.some(x => x.a === 'drop' && x.item === h.e.id)) out.push({ a: 'drop', item: h.e.id });
+      for(const h of Rules.held(s)) {
+        if(h.where === 'bag' || ctx.slotMode.get(h.where) !== 'fixed') {
+          const listed = out.some(x => x.a === 'drop' && x.item === h.e.id);
+          if(!listed) out.push({ a: 'drop', item: h.e.id });
+        }
+      }
       for(const c of model.rooms.find(r => r.id === s.room)?.chests ?? []) {
         const chest = ctx.ix.chests.get(c);
-        if(chest && !s.looted.includes(c) && Rules.lockOk(ctx, s, c, chest.lock)) out.push({ a: 'open', chest: c });
+        if(chest && !s.looted.includes(c) && Rules.lockOk(ctx, s, c, chest.lock)) {
+          out.push({ a: 'open', chest: c });
+        }
       }
-      model.recipes.forEach((r, i) => { if(Rules.#canCraft(ctx, s, r)) out.push({ a: 'craft', r: i, item: r.out }); });
+      model.recipes.forEach((r, i) => {
+        if(Rules.#canCraft(ctx, s, r)) out.push({ a: 'craft', r: i, item: r.out });
+      });
       return out;
     }
 
@@ -404,9 +455,12 @@ DAE_CORE(DAE => {
       if(!ctx.model.player.inventory) return;
       for(const id of new Set(s.bag.map(e => e.id))) {
         const slot = ctx.ix.items.get(id).slot;
-        if(slot && !(s.slots[slot] && ctx.slotMode.get(slot) === 'fixed')) out.push({ a: 'equip', item: id });
+        const fixedFull = s.slots[slot] && ctx.slotMode.get(slot) === 'fixed';
+        if(slot && !fixedFull) out.push({ a: 'equip', item: id });
       }
-      for(const k in s.slots) if(s.slots[k] && ctx.slotMode.get(k) === 'free') out.push({ a: 'unequip', slot: k });
+      for(const k in s.slots) {
+        if(s.slots[k] && ctx.slotMode.get(k) === 'free') out.push({ a: 'unequip', slot: k });
+      }
     }
 
     static #canCraft(ctx, s, r) {
@@ -434,14 +488,16 @@ DAE_CORE(DAE => {
     static #run(model, ctx, s, a, log) {
       const fail = msg => { throw new Error(`${Rules.actionStr(a)}: ${msg}`); };
       if(s.dead) fail('the player is dead');
-      const inFight = () => { if(s.fight) fail('not during a fight'); };
+      const inFight = () => {
+        if(s.fight) fail('not during a fight');
+      };
       const held = id => Rules.findHeld(s, id) ?? fail(`not holding ${id}`);
 
       switch(a.a) {
         case 'move': {
           inFight();
-          const edge = (ctx.adj.get(s.room) ?? []).find(x => x.to === a.to && Rules.lockOk(ctx, s, x.g.id, x.g.lock))
-            ?? fail(`no open way to ${a.to}`);
+          const open = x => x.to === a.to && Rules.lockOk(ctx, s, x.g.id, x.g.lock);
+          const edge = (ctx.adj.get(s.room) ?? []).find(open) ?? fail(`no open way to ${a.to}`);
           Rules.#open(ctx, s, edge.g.id, edge.g.lock, log);
           DAE.Events.fire(ctx, s, s.room, 'leave', log);
           if(s.dead) break;
@@ -489,7 +545,8 @@ DAE_CORE(DAE => {
         }
         case 'unequip': {
           if(s.fight?.turn) fail('not between turns');
-          if(!model.player.inventory || ctx.slotMode.get(a.slot) !== 'free' || !s.slots[a.slot]) fail('can\'t unequip');
+          const canUnequip = ctx.slotMode.get(a.slot) === 'free' && s.slots[a.slot];
+          if(!model.player.inventory || !canUnequip) fail('can\'t unequip');
           Rules.#toBag(s, s.slots[a.slot]);
           s.slots[a.slot] = null;
           DAE.Effects.clamp(ctx, s);
@@ -513,12 +570,16 @@ DAE_CORE(DAE => {
           if(t.target === 'self') {
             if(t.heal) s.hp += t.heal;
             t.delFx.forEach(id => Effects.delPlayer(ctx, s, id));
-            t.addFx.filter(id => ctx.ix.effects.get(id)?.dur !== 'equip').forEach(id => Effects.addPlayer(ctx, s, id));
+            const addNow = t.addFx.filter(id => ctx.ix.effects.get(id)?.dur !== 'equip');
+            addNow.forEach(id => Effects.addPlayer(ctx, s, id));
             Effects.clamp(ctx, s);
           }
-          else for(const f of foes) {
-            t.delFx.forEach(id => Effects.delFoe(ctx, f, id));
-            t.addFx.filter(id => ctx.ix.effects.get(id)?.dur !== 'equip').forEach(id => Effects.addFoe(ctx, f, id));
+          else {
+            for(const f of foes) {
+              t.delFx.forEach(id => Effects.delFoe(ctx, f, id));
+              const addNow = t.addFx.filter(id => ctx.ix.effects.get(id)?.dur !== 'equip');
+              addNow.forEach(id => Effects.addFoe(ctx, f, id));
+            }
           }
           if(h.e.u !== null && --h.e.u <= 0) Rules.removeHeld(s, h);
           break;
@@ -526,7 +587,8 @@ DAE_CORE(DAE => {
         case 'open': {
           inFight();
           const chest = ctx.ix.chests.get(a.chest);
-          if(!chest || !ctx.ix.rooms.get(s.room).chests.includes(a.chest) || s.looted.includes(a.chest)) fail('no such closed chest here');
+          const here = chest && ctx.ix.rooms.get(s.room).chests.includes(a.chest);
+          if(!chest || !here || s.looted.includes(a.chest)) fail('no such closed chest here');
           if(!Rules.lockOk(ctx, s, a.chest, chest.lock)) fail('locked');
           Rules.#open(ctx, s, a.chest, chest.lock, log);
           Rules.addSorted(s.looted, a.chest);
@@ -590,7 +652,8 @@ DAE_CORE(DAE => {
     /** Runs action strings from the start. Stops at the first illegal one. */
     static replay(model, steps) {
       let s = Rules.init(model);
-      const states = [s], log = [];
+      const states = [s];
+      const log = [];
       for(let i = 0; i < steps.length; i++) {
         try {
           const res = Rules.apply(model, s, Rules.parseAction(model, steps[i]));

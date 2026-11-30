@@ -26,7 +26,10 @@
     const origWorker = window.Worker;
     let usedWorker = false;
     window.Worker = class extends origWorker {
-      constructor(...args) { super(...args); usedWorker = true; }
+      constructor(...args) {
+        super(...args);
+        usedWorker = true;
+      }
     };
     try {
       const model = DAE.Generator.build({ seed: 5, rooms: 20 });

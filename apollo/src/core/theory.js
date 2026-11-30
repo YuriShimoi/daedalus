@@ -25,7 +25,8 @@ DAE_CORE(DAE => {
     static parse(text) {
       const m = /^([A-G])([#b]?)(-?\d+)$/.exec(String(text).trim());
       if(!m) return NaN;
-      const pc = m[2] === 'b' ? FLATS[m[1] + 'b'] ?? NAMES.indexOf(m[1]) - 1 : NAMES.indexOf(m[1] + m[2]);
+      const flatPc = FLATS[m[1] + 'b'] ?? NAMES.indexOf(m[1]) - 1;
+      const pc = m[2] === 'b' ? flatPc : NAMES.indexOf(m[1] + m[2]);
       return (Number(m[3]) + 1) * 12 + pc;
     }
 

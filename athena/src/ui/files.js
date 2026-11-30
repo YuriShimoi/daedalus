@@ -38,7 +38,14 @@ class Files {
   static async save(as = false) {
     let name = App.fileName;
     if(!name.endsWith('.toon')) name += '.toon';
-    const h = await DAE.FileIO.save(DAE.Model.stringify(App.toSave()), { name, types: Files.#types, handle: Files.handle, as, ask: true });
+    const text = DAE.Model.stringify(App.toSave());
+    const h = await DAE.FileIO.save(text, {
+      name,
+      types: Files.#types,
+      handle: Files.handle,
+      as,
+      ask: true
+    });
     if(h === undefined) return;
     Files.handle = h;
     if(h) App.fileName = h.name;
@@ -63,16 +70,27 @@ class Files {
     const $d = document.getElementById('gen-dialog');
     const p = Files.#last;
     p.seed = Files.#newSeed();   // every opening starts from a fresh seed
-    $d.innerHTML = `<h3>${DAE.Icons.html('wand-magic-sparkles')} Generate a map</h3>
-      <div class="grid">${Files.#fields.map(([k, label, type, step]) => `<div class="row"><label for="g-${k}">${label}</label>${type === 'bool'
-        ? `<input type="checkbox" id="g-${k}" ${p[k] ? 'checked' : ''}>`
-        : k === 'seed'
-          ? `<div class="seed"><input type="number" id="g-seed" value="${p.seed}" step="1"><button id="g-dice" title="New seed">${DAE.Icons.html('dice')}</button></div>`
-          : `<input type="number" id="g-${k}" value="${p[k]}" step="${step ?? 1}">`}</div>`).join('')}</div>
-      <p class="note" id="g-status">The map is re-rolled with the next seed until the solver finds a route.</p>
+    const control = (k, type, step) => {
+      if(type === 'bool') return `<input type="checkbox" id="g-${k}" ${p[k] ? 'checked' : ''}>`;
+      if(k === 'seed') {
+        const dice = `<button id="g-dice" title="New seed">${DAE.Icons.html('dice')}</button>`;
+        return `<div class="seed"><input type="number" id="g-seed" value="${p.seed}" step="1">${dice}</div>`;
+      }
+      return `<input type="number" id="g-${k}" value="${p[k]}" step="${step ?? 1}">`;
+    };
+    const row = ([k, label, type, step]) => {
+      return `<div class="row"><label for="g-${k}">${label}</label>${control(k, type, step)}</div>`;
+    };
+    const wand = DAE.Icons.html('wand-magic-sparkles');
+    const note = 'The map is re-rolled with the next seed until the solver finds a route.';
+    $d.innerHTML = `<h3>${wand} Generate a map</h3>
+      <div class="grid">${Files.#fields.map(row).join('')}</div>
+      <p class="note" id="g-status">${note}</p>
       <div class="buttons"><button id="g-cancel">Cancel</button>
-        <button class="primary" id="g-go">${DAE.Icons.html('wand-magic-sparkles')} Generate</button></div>`;
-    $d.querySelector('#g-dice').onclick = () => { $d.querySelector('#g-seed').value = Files.#newSeed(); };
+        <button class="primary" id="g-go">${wand} Generate</button></div>`;
+    $d.querySelector('#g-dice').onclick = () => {
+      $d.querySelector('#g-seed').value = Files.#newSeed();
+    };
     $d.querySelector('#g-cancel').onclick = () => $d.close();
     $d.querySelector('#g-go').onclick = () => {
       if(App.dirty && !confirm('Discard unsaved changes?')) return;

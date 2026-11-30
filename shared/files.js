@@ -40,7 +40,8 @@
           if(err.name === 'AbortError') return null;
         }
       }
-      const [file] = await FileIO.pick({ accept: accept || (types ?? []).flatMap(t => Object.values(t.accept).flat()).join(',') });
+      const typeList = (types ?? []).flatMap(t => Object.values(t.accept).flat());
+      const [file] = await FileIO.pick({ accept: accept || typeList.join(',') });
       return file ? { name: file.name, text: await file.text(), handle: null } : null;
     }
 
@@ -49,10 +50,15 @@
      * (asking for a name first when `as` and `ask`).
      * @returns {Promise<FileSystemFileHandle|null|undefined>} the handle, null when downloaded, undefined when cancelled
      */
-    static async save(data, { name, types, handle = null, as = false, ask = false, mime = 'text/plain' } = {}) {
+    static async save(data, options = {}) {
+      const { types, as = false, ask = false, mime = 'text/plain' } = options;
+      let { name, handle = null } = options;
       if(window.showSaveFilePicker) {
         try {
-          if(as || !handle) handle = await window.showSaveFilePicker({ suggestedName: name, ...(types ? { types } : {}) });
+          if(as || !handle) {
+            const pickerOptions = { suggestedName: name, ...(types ? { types } : {}) };
+            handle = await window.showSaveFilePicker(pickerOptions);
+          }
           const w = await handle.createWritable();
           await w.write(data);
           await w.close();
@@ -98,7 +104,10 @@
           if(err.name === 'AbortError') return undefined;
         }
       }
-      files.forEach((f, i) => setTimeout(() => FileIO.download(f.name, new Blob([f.data], { type: mime })), i * gap));
+      files.forEach((f, i) => {
+        const download = () => FileIO.download(f.name, new Blob([f.data], { type: mime }));
+        setTimeout(download, i * gap);
+      });
       return false;
     }
   }

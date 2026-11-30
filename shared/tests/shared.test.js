@@ -38,7 +38,8 @@ test('toon: errors name the line', () => {
 });
 
 test('rng: seeded and repeatable', () => {
-  const a = new Rng('seed'), b = new Rng('seed');
+  const a = new Rng('seed');
+  const b = new Rng('seed');
   const seq = () => [a.next(), a.int(1, 6), a.pick(['x', 'y'])];
   assert.deepEqual(seq(), [b.next(), b.int(1, 6), b.pick(['x', 'y'])]);
   for(let i = 0; i < 200; i++) {
@@ -49,7 +50,9 @@ test('rng: seeded and repeatable', () => {
 
 test('history: undo, redo, limit', () => {
   const h = new History(2);
-  h.push(1); h.push(2); h.push(3);
+  h.push(1);
+  h.push(2);
+  h.push(3);
   assert.equal(h.undo(4), 3);
   assert.equal(h.undo(3), 2);
   assert.equal(h.undo(2), undefined);

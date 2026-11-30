@@ -11,18 +11,40 @@ function run(v, n) {
 
 /** Fundamental by autocorrelation in [lo, hi] Hz. */
 function pitch(x, lo = 60, hi = 2000) {
-  let best = 0, bestLag = 0;
+  let best = 0;
+  let bestLag = 0;
   for(let lag = Math.floor(SR / hi); lag <= Math.ceil(SR / lo); lag++) {
     let s = 0;
     for(let i = 0; i + lag < x.length; i++) s += x[i] * x[i + lag];
-    if(s > best) { best = s; bestLag = lag; }
+    if(s > best) {
+      best = s;
+      bestLag = lag;
+    }
   }
   return SR / bestLag;
 }
 
-const voice = (inst, hz, extra = {}) => Synth.voice({ sr: SR, kind: 'melodic', inst, hz, vel: 0.8, gate: Infinity, seed: 7, packs: Samples.packs, ...extra });
+const voice = (inst, hz, extra = {}) => Synth.voice({
+  sr: SR,
+  kind: 'melodic',
+  inst,
+  hz,
+  vel: 0.8,
+  gate: Infinity,
+  seed: 7,
+  packs: Samples.packs,
+  ...extra,
+});
 
-for(const [engine, preset, tol] of [['chip', 'lead', 0.01], ['pluck', 'acoustic', 0.02], ['fm', 'e-piano', 0.01], ['organ', 'flute', 0.02], ['sample', 'piano', 0.03]]) {
+const TUNING_CASES = [
+  { engine: 'chip', preset: 'lead', tol: 0.01 },
+  { engine: 'pluck', preset: 'acoustic', tol: 0.02 },
+  { engine: 'fm', preset: 'e-piano', tol: 0.01 },
+  { engine: 'organ', preset: 'flute', tol: 0.02 },
+  { engine: 'sample', preset: 'piano', tol: 0.03 },
+];
+
+for(const { engine, preset, tol } of TUNING_CASES) {
   test(`${engine} plays in tune and below full scale`, () => {
     const inst = Instruments.make(engine, preset);
     inst.vibDepth = 0;
@@ -46,7 +68,15 @@ test('every synth drum ends by itself; sampled kit plays', () => {
   for(const mode of ['synth', 'sample']) {
     const kit = Instruments.makeKit(mode);
     kit.rows.forEach((row, r) => {
-      const v = Synth.voice({ sr: SR, kind: 'drum', kit, pitch: r, vel: 1, seed: 3, packs: Samples.packs });
+      const v = Synth.voice({
+        sr: SR,
+        kind: 'drum',
+        kit,
+        pitch: r,
+        vel: 1,
+        seed: 3,
+        packs: Samples.packs,
+      });
       const x = run(v, SR * 6);
       let peak = 0;
       for(const s of x) peak = Math.max(peak, Math.abs(s));

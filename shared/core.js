@@ -13,7 +13,9 @@ globalThis.DAE_CORE.workerSource = main => 'const DAE = { src: [] };\n'
 
 /** A Web Worker running every core body, then `main(DAE)` (from a Blob URL: works on file://). */
 globalThis.DAE_CORE.worker = main => {
-  const url = URL.createObjectURL(new Blob([globalThis.DAE_CORE.workerSource(String(main))], { type: 'text/javascript' }));
+  const source = globalThis.DAE_CORE.workerSource(String(main));
+  const blob = new Blob([source], { type: 'text/javascript' });
+  const url = URL.createObjectURL(blob);
   const w = new Worker(url);
   setTimeout(() => URL.revokeObjectURL(url), 10000);   // the worker has fetched its script by then
   return w;

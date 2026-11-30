@@ -21,11 +21,15 @@ DAE_CORE(DAE => {
     static make(files, date = new Date()) {
       const enc = new TextEncoder();
       const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
-      const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
-      const parts = [], central = [];
+      const year = date.getFullYear() - 1980;
+      const month = date.getMonth() + 1;
+      const day = (year << 9) | (month << 5) | date.getDate();
+      const parts = [];
+      const central = [];
       let offset = 0;
       for(const f of files) {
-        const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+        const name = enc.encode(f.name);
+        const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
         const crc = Zip.crc32(data);
         const head = new DataView(new ArrayBuffer(30));
         head.setUint32(0, 0x04034B50, true);
@@ -63,7 +67,10 @@ DAE_CORE(DAE => {
       const all = [...parts, ...central, new Uint8Array(end.buffer)];
       const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
       let at = 0;
-      for(const p of all) { out.set(p, at); at += p.length; }
+      for(const p of all) {
+        out.set(p, at);
+        at += p.length;
+      }
       return out;
     }
   }

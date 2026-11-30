@@ -15,7 +15,10 @@ const stats = (m, s) => Effects.player(Rules.ctx(m), s);
 const lines = r => r.log.flatMap(l => l.log);
 
 const ROOMS2 = 'rooms[2]{id,flags,items,enemies}:\n  r0,entry,ITEMS,\n  r1,exit,,FOES\npassages[1]{id,a,b}:\n  p0,r0,r1\n';
-const two = (items = '', foes = '', extra = '') => map(extra + ROOMS2.replace('ITEMS', items).replace('FOES', foes));
+const two = (items = '', foes = '', extra = '') => {
+  const text = extra + ROOMS2.replace('ITEMS', items).replace('FOES', foes);
+  return map(text);
+};
 
 //#region [ Start, moving ]
 test('start: entry room, full hp, start items in the bag', () => {

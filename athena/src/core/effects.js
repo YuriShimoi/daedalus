@@ -7,13 +7,17 @@ DAE_CORE(DAE => {
       const out = { maxhp: p.hp, str: p.str, def: p.def, invuln: false };
       const add = fx => {
         if(!fx) return;
-        out.maxhp += fx.hp; out.str += fx.str; out.def += fx.def;
+        out.maxhp += fx.hp;
+        out.str += fx.str;
+        out.def += fx.def;
         if(fx.invuln) out.invuln = true;
       };
       for(const e of Object.values(s.slots)) {
         if(!e) continue;
         const t = ctx.ix.items.get(e.id);
-        out.maxhp += t.hp; out.str += t.str; out.def += t.def;
+        out.maxhp += t.hp;
+        out.str += t.str;
+        out.def += t.def;
         for(const id of t.addFx) {
           const fx = ctx.ix.effects.get(id);
           if(fx?.dur === 'equip') add(fx);
@@ -29,7 +33,8 @@ DAE_CORE(DAE => {
       for(const id of f.fx) {
         const fx = ctx.ix.effects.get(id);
         if(!fx) continue;
-        out.str += fx.str; out.def += fx.def;
+        out.str += fx.str;
+        out.def += fx.def;
         if(fx.invuln) out.invuln = true;
       }
       return out;

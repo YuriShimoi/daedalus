@@ -30,7 +30,11 @@ test('spyglass: TOON ranges follow the decoder (lists, tables, inline arrays)', 
 });
 
 test('spyglass: cards, tables, layout, search, convert', () => {
-  const v = { name: 'x', rooms: [{ id: 'r0', items: [{ id: 'i0', kind: 'key' }, { id: 'i1', kind: 'gem' }] }], 'odd key': [1, 2] };
+  const v = {
+    name: 'x',
+    rooms: [{ id: 'r0', items: [{ id: 'i0', kind: 'key' }, { id: 'i1', kind: 'gem' }] }],
+    'odd key': [1, 2],
+  };
   const cards = Tree.cards(v);
   assert.deepStrictEqual(cards.map(c => c.kind), ['object', 'array', 'object', 'table', 'array']);
   assert.strictEqual(cards[3].path, 'rooms[0].items');
@@ -52,8 +56,18 @@ test('spyglass: cards, tables, layout, search, convert', () => {
 
 //#region [ Caliper ]
 test('caliper: added / removed / changed / moved with key matching, patch round trip', () => {
-  const a = { v: 1, rooms: [{ id: 'a', n: 1 }, { id: 'b', n: 2 }, { id: 'c', n: 3 }], tags: ['x', 'y'], gone: true };
-  const b = { v: 2, rooms: [{ id: 'b', n: 2 }, { id: 'a', n: 9 }, { id: 'd', n: 4 }], tags: ['y', 'x'], fresh: { k: 1 } };
+  const a = {
+    v: 1,
+    rooms: [{ id: 'a', n: 1 }, { id: 'b', n: 2 }, { id: 'c', n: 3 }],
+    tags: ['x', 'y'],
+    gone: true,
+  };
+  const b = {
+    v: 2,
+    rooms: [{ id: 'b', n: 2 }, { id: 'a', n: 9 }, { id: 'd', n: 4 }],
+    tags: ['y', 'x'],
+    fresh: { k: 1 },
+  };
   const root = Diff.compare(a, b);
   const ch = Diff.changes(root);
   const kinds = Object.fromEntries(ch.map(c => [c.path, c.kind]));
@@ -68,8 +82,11 @@ test('caliper: added / removed / changed / moved with key matching, patch round 
   // order-free primitive arrays
   assert.strictEqual(Diff.changes(Diff.compare(a.tags, b.tags, { order: true })).length, 0);
   // options
-  assert.strictEqual(Diff.changes(Diff.compare({ x: 1.0001, s: 'A' }, { x: 1, s: 'a' }, { tol: .01, nocase: true })).length, 0);
-  assert.strictEqual(Diff.changes(Diff.compare({ view: 1 }, { view: 2 }, { ignore: ['view'] })).length, 0);
+  const loose = { tol: .01, nocase: true };
+  const tolerant = Diff.compare({ x: 1.0001, s: 'A' }, { x: 1, s: 'a' }, loose);
+  assert.strictEqual(Diff.changes(tolerant).length, 0);
+  const ignored = Diff.compare({ view: 1 }, { view: 2 }, { ignore: ['view'] });
+  assert.strictEqual(Diff.changes(ignored).length, 0);
   // patch
   const ops = Diff.patch(a, b);
   assert.deepStrictEqual(Diff.apply(a, ops), b);
@@ -87,10 +104,13 @@ test('prisma: parses every CSS color syntax', () => {
   assert.deepStrictEqual(Colors.parse('hsl(120 100% 25%)'), [0, 128, 0, 1]);
   assert.deepStrictEqual(Colors.parse('hwb(0 0% 0%)'), [255, 0, 0, 1]);
   assert.deepStrictEqual(Colors.parse('oklch(62.8% 0.2577 29.23)').slice(0, 3), [255, 0, 0]);
-  assert.ok(Colors.parse('lab(54.29% 80.82 69.88)').slice(0, 3).every((v, i) => Math.abs(v - [255, 0, 0][i]) <= 2));
+  const red = [255, 0, 0];
+  const lab = Colors.parse('lab(54.29% 80.82 69.88)').slice(0, 3);
+  assert.ok(lab.every((v, i) => Math.abs(v - red[i]) <= 2));
   assert.deepStrictEqual(Colors.parse('color(display-p3 1 0 0)').slice(0, 3), [255, 0, 0]);
   assert.deepStrictEqual(Colors.parse('rebeccapurple'), [102, 51, 153, 1]);
-  for(const bad of ['#12', '#12345', 'rgb(1,2)', 'rgb(1, 2% , 3)', 'hsl(10, 20, 30)', 'nope', 'rgb(1 2 3 / )']) assert.strictEqual(Colors.parse(bad), null, bad);
+  const invalid = ['#12', '#12345', 'rgb(1,2)', 'rgb(1, 2% , 3)', 'hsl(10, 20, 30)', 'nope', 'rgb(1 2 3 / )'];
+  for(const bad of invalid) assert.strictEqual(Colors.parse(bad), null, bad);
   assert.strictEqual(Colors.hex([255, 184, 108, 1]), '#FFB86C');
   assert.strictEqual(Colors.formats([255, 0, 0, 1]).hsl, 'hsl(0 100% 50%)');
   assert.ok(Math.abs(Colors.contrast([0, 0, 0], [255, 255, 255]) - 21) < 1e-9);
@@ -108,7 +128,8 @@ test('prisma: extracts colors with what they paint', () => {
   assert.ok(!hits.some(h => h.raw === '#fff'), 'id selector is not a color');
   assert.strictEqual(by['red'].sel, '#fff');
   assert.strictEqual(by['hsl(0 0% 50%)'].sel, '@media (x) › .a');
-  assert.deepStrictEqual(uses.map(u => [u.var, u.sel, u.prop]), [['--accent', '.btn:hover', 'background']]);
+  const usesList = uses.map(u => [u.var, u.sel, u.prop]);
+  assert.deepStrictEqual(usesList, [['--accent', '.btn:hover', 'background']]);
 
   const html = '<div id="hero" class="big card" style="color: #123456">red text</div>\n<svg><rect fill="#abc" stroke="navy"/></svg><a href="#add">x</a>';
   const h2 = Colors.extract(html, 'page.html').hits;
@@ -117,16 +138,24 @@ test('prisma: extracts colors with what they paint', () => {
   assert.strictEqual(h2[1].attr, 'fill');
   assert.strictEqual(h2[1].el, 'rect');
 
-  const js = "const GOLD = '#F4B740';\nconst theme = { warn: \"#FFB86C\", ink: 'black', label: 'red alert' };\nctx.fillStyle = 'tomato';\n";
+  const js = "const GOLD = '#F4B740';\n" +
+    "const theme = { warn: \"#FFB86C\", ink: 'black', label: 'red alert' };\n" +
+    "ctx.fillStyle = 'tomato';\n";
   const h3 = Colors.extract(js, 'theme.js').hits;
-  assert.deepStrictEqual(h3.map(h => [h.raw, h.key]), [['#F4B740', 'GOLD'], ['#FFB86C', 'warn'], ['tomato', 'ctx.fillStyle']]);
+  assert.deepStrictEqual(h3.map(h => [h.raw, h.key]), [
+    ['#F4B740', 'GOLD'],
+    ['#FFB86C', 'warn'],
+    ['tomato', 'ctx.fillStyle'],
+  ]);
 
-  const pal = Colors.swatches([...hits, ...Colors.extract('a { color: #8be9fd; }', 'b.css').hits], uses);
+  const extra = Colors.extract('a { color: #8be9fd; }', 'b.css').hits;
+  const pal = Colors.swatches([...hits, ...extra], uses);
   const acc = pal.find(s => s.hex === '#8BE9FD');
   assert.strictEqual(acc.count, 2);
   assert.strictEqual(acc.name, 'accent');
   assert.strictEqual(acc.uses.length, 1);
-  const merged = Colors.merge(Colors.swatches(Colors.extract('a{color:#808080;background:#818181;border-color:#FF0000}', 'x.css').hits), 2);
+  const close = 'a{color:#808080;background:#818181;border-color:#FF0000}';
+  const merged = Colors.merge(Colors.swatches(Colors.extract(close, 'x.css').hits), 2);
   assert.strictEqual(merged.length, 2);
   assert.match(Colors.css(merged), /--color: #808080;/);
   assert.match(Colors.gpl(merged), /^GIMP Palette/);
@@ -135,21 +164,40 @@ test('prisma: extracts colors with what they paint', () => {
 
 //#region [ Easel, zip, gif ]
 test('easel: grid and island frames, sequences, packing, aseprite round trip', () => {
-  const W = 12, H = 6, rgba = new Uint8Array(W * H * 4);
-  const dot = (x, y) => { rgba[(y * W + x) * 4 + 3] = 255; };
-  dot(1, 1); dot(2, 1); dot(1, 2);         // island 1
-  dot(4, 2);                                // 2 px away: merges with gap 2
-  dot(9, 1); dot(9, 2); dot(10, 2);         // island 2
+  const W = 12;
+  const H = 6;
+  const rgba = new Uint8Array(W * H * 4);
+  const dot = (x, y) => {
+    rgba[(y * W + x) * 4 + 3] = 255;
+  };
+  // island 1
+  dot(1, 1);
+  dot(2, 1);
+  dot(1, 2);
+  // 2 px away: merges with gap 2
+  dot(4, 2);
+  // island 2
+  dot(9, 1);
+  dot(9, 2);
+  dot(10, 2);
   const isl = Sprites.islands(rgba, W, H, { gap: 2, minArea: 1 });
   assert.deepStrictEqual(isl, [{ x: 1, y: 1, w: 4, h: 2 }, { x: 9, y: 1, w: 2, h: 2 }]);
   const g = Sprites.grid(W, H, { cell: { w: 6, h: 6 } });
   assert.strictEqual(g.length, 2);
   assert.strictEqual(Sprites.grid(W, H, { count: { cols: 4, rows: 2 }, rgba }).length, 3);
-  assert.deepStrictEqual(Sprites.sequence({ frames: [0, 1, 2, 3], mode: 'pingpong' }), [0, 1, 2, 3, 2, 1]);
-  assert.deepStrictEqual(Sprites.durations({ frames: [0, 1], fps: 10, durations: { 1: 250 } }), [100, 250]);
+  const pingpong = Sprites.sequence({ frames: [0, 1, 2, 3], mode: 'pingpong' });
+  assert.deepStrictEqual(pingpong, [0, 1, 2, 3, 2, 1]);
+  const timed = Sprites.durations({ frames: [0, 1], fps: 10, durations: { 1: 250 } });
+  assert.deepStrictEqual(timed, [100, 250]);
   const p = Sprites.pack([{ w: 4, h: 4 }, { w: 2, h: 8 }, { w: 3, h: 3 }]);
   assert.ok(p.pos.every(q => q.x >= 1 && q.y >= 1));
-  const proj = { image: 'hero.png', w: 12, h: 6, frames: isl, anims: [{ name: 'idle', frames: [0, 1], fps: 8, mode: 'pingpong' }] };
+  const proj = {
+    image: 'hero.png',
+    w: 12,
+    h: 6,
+    frames: isl,
+    anims: [{ name: 'idle', frames: [0, 1], fps: 8, mode: 'pingpong' }],
+  };
   const back = Sprites.fromAseprite(Sprites.aseprite(proj));
   assert.deepStrictEqual(back.frames.map(({ x, y, w, h }) => ({ x, y, w, h })), isl);
   assert.deepStrictEqual(back.anims[0], { name: 'idle', frames: [0, 1], fps: 8, mode: 'pingpong' });
@@ -158,8 +206,12 @@ test('easel: grid and island frames, sequences, packing, aseprite round trip', (
 });
 
 test('zip: stored entries with crc', () => {
-  assert.strictEqual(Zip.crc32(new TextEncoder().encode('The quick brown fox jumps over the lazy dog')), 0x414FA339);
-  const z = Zip.make([{ name: 'a.txt', data: 'hi' }, { name: 'f/b.bin', data: new Uint8Array([1, 2, 3]) }]);
+  const fox = new TextEncoder().encode('The quick brown fox jumps over the lazy dog');
+  assert.strictEqual(Zip.crc32(fox), 0x414FA339);
+  const z = Zip.make([
+    { name: 'a.txt', data: 'hi' },
+    { name: 'f/b.bin', data: new Uint8Array([1, 2, 3]) },
+  ]);
   const dv = new DataView(z.buffer);
   assert.strictEqual(dv.getUint32(0, true), 0x04034B50);
   assert.strictEqual(dv.getUint32(z.length - 22, true), 0x06054B50);
@@ -169,7 +221,9 @@ test('zip: stored entries with crc', () => {
 /** Minimal GIF reader for the test: frames as index arrays. */
 function readGif(b) {
   let p = 13;
-  const w = b[6] | (b[7] << 8), h = b[8] | (b[9] << 8), gct = 2 << (b[10] & 7);
+  const w = b[6] | (b[7] << 8);
+  const h = b[8] | (b[9] << 8);
+  const gct = 2 << (b[10] & 7);
   const pal = [];
   for(let i = 0; i < gct; i++) pal.push([b[p + i * 3], b[p + i * 3 + 1], b[p + i * 3 + 2]]);
   p += gct * 3;
@@ -186,18 +240,32 @@ function readGif(b) {
     p += 10;
     const min = b[p++];
     const data = [];
-    while(b[p]) { data.push(...b.slice(p + 1, p + 1 + b[p])); p += b[p] + 1; }
+    while(b[p]) {
+      data.push(...b.slice(p + 1, p + 1 + b[p]));
+      p += b[p] + 1;
+    }
     p++;
     // LZW decode
-    const clear = 1 << min, out = [];
-    let size = min + 1, dict = [], bit = 0, prev = null;
-    const reset = () => { dict = Array.from({ length: clear + 2 }, (_, i) => [i]); size = min + 1; prev = null; };
+    const clear = 1 << min;
+    const out = [];
+    let size = min + 1;
+    let dict = [];
+    let bit = 0;
+    let prev = null;
+    const reset = () => {
+      dict = Array.from({ length: clear + 2 }, (_, i) => [i]);
+      size = min + 1;
+      prev = null;
+    };
     reset();
     for(;;) {
       let code = 0;
       for(let i = 0; i < size; i++) code |= ((data[(bit + i) >> 3] >> ((bit + i) & 7)) & 1) << i;
       bit += size;
-      if(code === clear) { reset(); continue; }
+      if(code === clear) {
+        reset();
+        continue;
+      }
       if(code === clear + 1) break;
       let entry = dict[code] ?? (prev ? [...prev, prev[0]] : null);
       out.push(...entry);
@@ -211,7 +279,9 @@ function readGif(b) {
 }
 
 test('gif: frames decode back to the same pixels (exact palette + transparency)', () => {
-  const W = 20, H = 15, rng = new Rng(4);
+  const W = 20;
+  const H = 15;
+  const rng = new Rng(4);
   const frames = [0, 1].map(() => {
     const rgba = new Uint8Array(W * H * 4);
     for(let i = 0; i < W * H; i++) {
@@ -239,7 +309,11 @@ test('gif: frames decode back to the same pixels (exact palette + transparency)'
 //#region [ Jigsaw ]
 test('jigsaw: every cipher round-trips', () => {
   const plain = 'Attack at dawn, meet by the old tower';
-  const lettersOnly = ['playfair', 'bifid', 'adfgx', 'adfgvx', 'foursquare', 'twosquare', 'nihilist', 'polybius', 'tap', 'bacon', 'a1z26', 'morse', 'nato', 'multitap', 't9', 'route', 'runes', 'clean', 'group', 'upper', 'book', 'scytale', 'sga'];
+  const lettersOnly = [
+    'playfair', 'bifid', 'adfgx', 'adfgvx', 'foursquare', 'twosquare', 'nihilist', 'polybius',
+    'tap', 'bacon', 'a1z26', 'morse', 'nato', 'multitap', 't9', 'route', 'runes', 'clean',
+    'group', 'upper', 'book', 'scytale', 'sga',
+  ];
   const norm = s => s.toUpperCase().replace(/[^A-Z]/g, '').replace(/J/g, 'I');
   for(const c of Cipher.LIST) {
     if(['t9'].includes(c.id)) continue;
@@ -247,10 +321,13 @@ test('jigsaw: every cipher round-trips', () => {
     const back = Cipher.run(enc, { id: c.id }, 'dec');
     if(c.id === 'book') continue;
     if(lettersOnly.includes(c.id)) {
-      const b = norm(back).replace(/X+$/, ''), p = norm(plain);
+      const b = norm(back).replace(/X+$/, '');
+      const p = norm(plain);
       if(c.id === 'playfair') assert.strictEqual(b.replace(/X/g, ''), p.replace(/X/g, ''), c.id);
       else if(c.id === 'tap') assert.strictEqual(b, p.replace(/K/g, 'C'), c.id);
-      else if(c.id === 'runes') assert.strictEqual(b, p.replace(/C/g, 'K').replace(/Y/g, 'I'), c.id);
+      else if(c.id === 'runes') {
+        assert.strictEqual(b, p.replace(/C/g, 'K').replace(/Y/g, 'I'), c.id);
+      }
       else if(['foursquare', 'twosquare'].includes(c.id)) assert.strictEqual(b, p, c.id);
       else assert.strictEqual(b, p, c.id);
     }
@@ -259,21 +336,31 @@ test('jigsaw: every cipher round-trips', () => {
 });
 
 test('jigsaw: known vectors', () => {
-  assert.strictEqual(Cipher.run('ATTACKATDAWN', { id: 'vigenere', opts: { key: 'LEMON' } }), 'LXFOPVEFRNHR');
+  const vigenere = { id: 'vigenere', opts: { key: 'LEMON' } };
+  assert.strictEqual(Cipher.run('ATTACKATDAWN', vigenere), 'LXFOPVEFRNHR');
   assert.strictEqual(Cipher.run('Hello', { id: 'caesar', opts: { shift: 3 } }), 'Khoor');
-  assert.strictEqual(Cipher.run('hide the gold in the tree stump', { id: 'playfair', opts: { key: 'playfair example' } }).replace(/ /g, ''), 'BMODZBXDNABEKUDMUIXMMOUVIF');
-  assert.strictEqual(Cipher.run('WEAREDISCOVEREDFLEEATONCE', { id: 'railfence', opts: { rails: 3 } }), 'WECRLTEERDSOEEFEAOCAIVDEN');
+  const playfair = { id: 'playfair', opts: { key: 'playfair example' } };
+  const hidden = Cipher.run('hide the gold in the tree stump', playfair).replace(/ /g, '');
+  assert.strictEqual(hidden, 'BMODZBXDNABEKUDMUIXMMOUVIF');
+  const rails = { id: 'railfence', opts: { rails: 3 } };
+  assert.strictEqual(Cipher.run('WEAREDISCOVEREDFLEEATONCE', rails), 'WECRLTEERDSOEEFEAOCAIVDEN');
   assert.strictEqual(Cipher.run('SOS', { id: 'morse' }), '... --- ...');
   assert.strictEqual(Cipher.run('Man', { id: 'base64' }), 'TWFu');
   assert.strictEqual(Cipher.run('foobar', { id: 'base32' }), 'MZXW6YTBOI======');
   assert.strictEqual(Cipher.run('test', { id: 'ascii85' }), '<~FCfN8~>');
-  assert.strictEqual(Cipher.run('ATTACKATDAWN', { id: 'autokey', opts: { key: 'QUEENLY' } }), 'QNXEPVYTWTWP');
-  assert.strictEqual(Cipher.run('AFFINECIPHER', { id: 'affine', opts: { a: 5, b: 8 } }), 'IHHWVCSWFRCP');
+  const autokey = { id: 'autokey', opts: { key: 'QUEENLY' } };
+  assert.strictEqual(Cipher.run('ATTACKATDAWN', autokey), 'QNXEPVYTWTWP');
+  const affine = { id: 'affine', opts: { a: 5, b: 8 } };
+  assert.strictEqual(Cipher.run('AFFINECIPHER', affine), 'IHHWVCSWFRCP');
   assert.strictEqual(Cipher.run('hello', { id: 'multitap' }), '44 33 555 555 666');
-  assert.strictEqual(Cipher.chain('secret', [{ id: 'vigenere', opts: { key: 'KEY' } }, { id: 'base64' }], 'enc'), Cipher.run(Cipher.run('secret', { id: 'vigenere', opts: { key: 'KEY' } }), { id: 'base64' }));
-  assert.strictEqual(Cipher.chain(Cipher.chain('secret', [{ id: 'atbash' }, { id: 'hex' }]), [{ id: 'atbash' }, { id: 'hex' }], 'dec'), 'secret');
+  const keyed = { id: 'vigenere', opts: { key: 'KEY' } };
+  const stepped = Cipher.run(Cipher.run('secret', keyed), { id: 'base64' });
+  assert.strictEqual(Cipher.chain('secret', [keyed, { id: 'base64' }], 'enc'), stepped);
+  const steps = [{ id: 'atbash' }, { id: 'hex' }];
+  assert.strictEqual(Cipher.chain(Cipher.chain('secret', steps), steps, 'dec'), 'secret');
   assert.throws(() => Cipher.run('x', { id: 'affine', opts: { a: 2, b: 1 } }), /factor/);
-  assert.strictEqual(Cipher.run('3.1 2.1', { id: 'book', opts: { book: 'a b c\nd e f\ng h i' } }, 'dec'), 'g d');
+  const book = { id: 'book', opts: { book: 'a b c\nd e f\ng h i' } };
+  assert.strictEqual(Cipher.run('3.1 2.1', book, 'dec'), 'g d');
 });
 
 test('jigsaw: analysis cracks Caesar and Vigenère, anagrams, word search, glyphs', () => {
@@ -296,7 +383,10 @@ test('jigsaw: analysis cracks Caesar and Vigenère, anagrams, word search, glyph
     assert.strictEqual(got, p.word);
   }
   assert.strictEqual(ws.missed.length, 0);
-  for(const g of Cipher.GLYPHS) assert.match(Cipher.glyphs(g.id, g.id === 'mayan' || g.id === 'tally' ? '7 20 13' : 'hi there'), /^<svg[^>]+viewBox/);
+  for(const g of Cipher.GLYPHS) {
+    const numeric = g.id === 'mayan' || g.id === 'tally';
+    assert.match(Cipher.glyphs(g.id, numeric ? '7 20 13' : 'hi there'), /^<svg[^>]+viewBox/);
+  }
   DAE.Words = { en: 'hello\ngood' };
   assert.deepStrictEqual(Cipher.t9Words('43556'), ['hello']);
   assert.strictEqual(Cipher.run('43556 4663', { id: 't9' }, 'dec'), 'hello good');
@@ -314,7 +404,8 @@ test('scale: formulas parse, roll and fail clearly', () => {
   const seq = [0.99, 0.0, 0.5, 0.2];
   let i = 0;
   const k = Dice.roll('4d6kh3', { rnd: () => seq[i++] });
-  assert.deepStrictEqual(k.groups[0].rolls.map(d => [d.v, !!d.drop]), [[6, false], [1, true], [4, false], [2, false]]);
+  const kept = k.groups[0].rolls.map(d => [d.v, !!d.drop]);
+  assert.deepStrictEqual(kept, [[6, false], [1, true], [4, false], [2, false]]);
   assert.strictEqual(k.total, 12);
   i = 0;
   const ex = Dice.roll('d6!', { rnd: () => [0.99, 0.99, 0.1][i++] });
@@ -355,9 +446,11 @@ test('wheel: percents, locks, slices, pick, landing', () => {
   items[2].on = false;
   assert.deepStrictEqual(Wheel.percents(items).map(Math.round), [56, 44, 0]);
   items[2].on = true;
-  const odds = Wheel.slices(items, 'odds'), eq = Wheel.slices(items, 'equal');
+  const odds = Wheel.slices(items, 'odds');
+  const eq = Wheel.slices(items, 'equal');
   assert.ok(Math.abs(odds[0].a1 - 0.5) < 1e-9 && Math.abs(eq[0].a1 - 1 / 3) < 1e-9);
-  const rng = new Rng(9), counts = [0, 0, 0];
+  const rng = new Rng(9);
+  const counts = [0, 0, 0];
   for(let i = 0; i < 20000; i++) counts[Wheel.pick(items, () => rng.next())]++;
   assert.ok(Math.abs(counts[0] / 20000 - .5) < .02 && Math.abs(counts[2] / 20000 - .1) < .02);
   for(const mode of ['odds', 'equal']) {
@@ -382,10 +475,15 @@ test('metronome: curves, CSS round trips, springs, templates', () => {
   assert.strictEqual(Ease.linear([[0], [1, .5], [0, 1]].map(([v, a]) => [v, a]))(.25), .5);
   for(const c of Ease.CURVES) {
     const fn = Ease.make(c);
-    assert.ok((Math.abs(fn(0)) < 1e-6 || c.def[1] === 'jump-start') && Math.abs(fn(1) - 1) < 1e-6, c.id);
+    const startsAtZero = Math.abs(fn(0)) < 1e-6 || c.def[1] === 'jump-start';
+    const endsAtOne = Math.abs(fn(1) - 1) < 1e-6;
+    assert.ok(startsAtZero, c.id);
+    assert.ok(endsAtOne, c.id);
     const css = Ease.css(c);
     const back = Ease.make(Ease.parse(css));
-    for(const t of [.1, .37, .5, .8]) assert.ok(Math.abs(back(t) - fn(t)) < 0.02, `${c.id} @${t}: ${css}`);
+    for(const t of [.1, .37, .5, .8]) {
+      assert.ok(Math.abs(back(t) - fn(t)) < 0.02, `${c.id} @${t}: ${css}`);
+    }
     const js = new Function(Ease.js(c) + '\nreturn ease;')();
     for(const t of [.1, .5, .9]) assert.ok(Math.abs(js(t) - fn(t)) < 0.02, `${c.id} js @${t}`);
   }

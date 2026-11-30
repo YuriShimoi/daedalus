@@ -5,8 +5,9 @@ DAE_CORE(DAE => {
   class Generator {
     static DEFAULTS = {
       seed: 1, rooms: 12, branching: 0.4, deepnest: 3, iterations: 40, loops: 1, oneWay: 0.3,
-      enemyDensity: 0.5, maxWaves: 2, itemDensity: 0.4, locks: 2, chests: 1, combos: true, comboDepth: 1,
-      effects: true, invulnRate: 0.15, difficulty: 0.5, exits: 1, tries: 30, solveMs: 1500,
+      enemyDensity: 0.5, maxWaves: 2, itemDensity: 0.4, locks: 2, chests: 1,
+      combos: true, comboDepth: 1, effects: true, invulnRate: 0.15, difficulty: 0.5,
+      exits: 1, tries: 30, solveMs: 1500,
     };
 
     /** @returns {{model, seed, tries, result}} the first solvable map from seed, seed+1, ... */
@@ -18,7 +19,11 @@ DAE_CORE(DAE => {
         if(!v.ok || v.warnings.some(w => w.code === 'key-extra')) continue;   // no leftover keys
         const quick = DAE.Check.run(model, { maxStates: 2000 });
         if(['no-path', 'locks', 'no-route'].includes(quick.verdict)) continue;
-        const result = DAE.Solver.solve(model, { timeLimitMs: p.solveMs, mode: 'safe', firstRoute: true });
+        const result = DAE.Solver.solve(model, {
+          timeLimitMs: p.solveMs,
+          mode: 'safe',
+          firstRoute: true
+        });
         if(result.routes.length) return { model, seed: p.seed + t, tries: t + 1, result, quick };
       }
       throw new Error(`no solvable map in ${p.tries} tries from seed ${p.seed}`);
@@ -35,10 +40,23 @@ DAE_CORE(DAE => {
       //#region [ Shape ]
       const { nodes, edges } = DAE.LSystem.interpret(DAE.LSystem.grow(rng, p));
       m.rooms = nodes.map((node, i) => ({
-        id: `r${i}`, entry: node.kind === 'entry', exit: node.kind === 'exit', weight: 0, mark: 'none',
-        enemies: [], items: [], chests: [], builders: [],
+        id: `r${i}`,
+        entry: node.kind === 'entry',
+        exit: node.kind === 'exit',
+        weight: 0,
+        mark: 'none',
+        enemies: [],
+        items: [],
+        chests: [],
+        builders: [],
       }));
-      m.passages = edges.map(([a, b], i) => ({ id: `p${i}`, a: `r${a}`, b: `r${b}`, dir: 'both', lock: [] }));
+      m.passages = edges.map(([a, b], i) => ({
+        id: `p${i}`,
+        a: `r${a}`,
+        b: `r${b}`,
+        dir: 'both',
+        lock: []
+      }));
       const adjTree = Generator.#adjacency(m);
       const lvl = Generator.#bfs(adjTree, 'r0');
       const maxLvl = Math.max(1, ...lvl.values());
@@ -48,7 +66,8 @@ DAE_CORE(DAE => {
       for(let i = 0; i < m.rooms.length; i++) {
         const from = Generator.#bfs(adjTree, m.rooms[i].id);
         for(let j = i + 1; j < m.rooms.length; j++) {
-          const a = m.rooms[i].id, b = m.rooms[j].id;
+          const a = m.rooms[i].id;
+          const b = m.rooms[j].id;
           const d = from.get(b);
           if(d >= 3 && !m.rooms[i].exit && !m.rooms[j].exit) far.push({ a, b, d });
         }
@@ -59,7 +78,8 @@ DAE_CORE(DAE => {
         let [a, b] = [pick.a, pick.b];
         const oneWay = rng.chance(p.oneWay);
         if(oneWay && lvl.get(a) < lvl.get(b)) [a, b] = [b, a];
-        m.passages.push({ id: `p${m.passages.length}`, a, b, dir: oneWay ? 'a>b' : 'both', lock: [] });
+        const dir = oneWay ? 'a>b' : 'both';
+        m.passages.push({ id: `p${m.passages.length}`, a, b, dir, lock: [] });
       }
       //#endregion
 
@@ -104,25 +124,39 @@ DAE_CORE(DAE => {
       const tiers = 3 + Math.floor(m.rooms.length / 25);
       const types = [];
       for(let t = 0; t < tiers; t++) {
-        const e = { id: id('enemy'), hp: Math.round(4 + t * 5 * diff), str: Math.round(3 + t * 2 * diff), def: Math.round(t * diff), drop: [], fx: [], weight: null };
+        const e = {
+          id: id('enemy'),
+          hp: Math.round(4 + t * 5 * diff),
+          str: Math.round(3 + t * 2 * diff),
+          def: Math.round(t * diff),
+          drop: [],
+          fx: [],
+          weight: null
+        };
         m.enemies.push(e);
         types.push(e);
       }
       const gear = (slot, t) => {
-        const item = Generator.#item({ id: id('item'), slot, uses: slot === 'hand' ? rng.int(6, 14) : null });
+        const itemId = id('item');
+        const uses = slot === 'hand' ? rng.int(6, 14) : null;
+        const item = Generator.#item({ id: itemId, slot, uses });
         if(slot === 'hand') item.str = 2 + t * 2;
         else item.def = 1 + t;
         m.items.push(item);
         return item.id;
       };
-      let ward = null, counter = null;
+      let ward = null;
+      let counter = null;
       const ghosts = new Map(); // base type -> invulnerable variant
       if(p.effects) {
         ward = { id: id('fx'), hp: 0, str: 0, def: 0, invuln: true, dur: 'perm' };
         m.effects.push(ward);
         m.effects.push({ id: id('fx'), hp: 0, str: 2, def: 0, invuln: false, dur: 2 });
       }
-      const tierOf = r => Math.min(tiers - 1, Math.floor((lvl.get(r.id) ?? 0) / maxLvl * tiers * 0.999 + rng.next() * 0.5));
+      const tierOf = r => {
+        const depthShare = (lvl.get(r.id) ?? 0) / maxLvl * tiers * 0.999;
+        return Math.min(tiers - 1, Math.floor(depthShare + rng.next() * 0.5));
+      };
       for(const r of m.rooms) {
         if(r.entry) continue;
         const t = tierOf(r);
@@ -138,18 +172,21 @@ DAE_CORE(DAE => {
           if(ward && rng.chance(p.invulnRate)) {
             ghost = ghosts.get(r.enemies[0].type);
             if(!ghost) {
-              ghost = { ...m.enemies.find(e => e.id === r.enemies[0].type), id: id('enemy'), fx: [ward.id], drop: [] };
+              const base = m.enemies.find(e => e.id === r.enemies[0].type);
+              ghost = { ...base, id: id('enemy'), fx: [ward.id], drop: [] };
               m.enemies.push(ghost);
               ghosts.set(r.enemies[0].type, ghost);
             }
             r.enemies[0] = { type: ghost.id, wave: r.enemies[0].wave };
           }
           // trim until a fight against the expected player power here fits the damage budget
-          const pstr = m.player.str + 2 + Math.max(0, t - 1) * 2, pdef = m.player.def + Math.max(0, t - 1);
+          const pstr = m.player.str + 2 + Math.max(0, t - 1) * 2;
+          const pdef = m.player.def + Math.max(0, t - 1);
           const budget = m.player.hp * (0.25 + 0.35 * p.difficulty);
-          while(r.enemies.length > 1 && Generator.#fightCost(m, r.enemies, pstr, pdef) > budget) r.enemies.pop();
+          const cost = () => Generator.#fightCost(m, r.enemies, pstr, pdef);
+          while(r.enemies.length > 1 && cost() > budget) r.enemies.pop();
           // loot that pays back most of the fight, less on higher difficulty
-          const refund = Math.round(Generator.#fightCost(m, r.enemies, pstr, pdef) * (1.1 - 0.6 * p.difficulty));
+          const refund = Math.round(cost() * (1.1 - 0.6 * p.difficulty));
           if(refund > 0) {
             const pot = Generator.#item({ id: id('item'), uses: 1, heal: refund });
             m.items.push(pot);
@@ -158,7 +195,9 @@ DAE_CORE(DAE => {
           r.weight = 1;
           if(ghost && r.enemies.some(f => f.type === ghost.id)) {
             if(!counter) {
-              counter = Generator.#item({ id: id('item'), uses: 1, delFx: [ward.id], target: 'one' });
+              const counterId = id('item');
+              const delFx = [ward.id];
+              counter = Generator.#item({ id: counterId, uses: 1, delFx, target: 'one' });
               m.items.push(counter);
             }
             const way = Generator.#treePath(adjTree, 'r0', r.id).slice(0, -1);
@@ -169,14 +208,16 @@ DAE_CORE(DAE => {
         if(rng.chance(p.itemDensity)) {
           const roll = rng.next();
           if(roll < 0.45) {
-            const pot = Generator.#item({ id: id('item'), uses: 1, heal: Math.round(8 + 6 * (t + 1)) });
+            const heal = Math.round(8 + 6 * (t + 1));
+            const pot = Generator.#item({ id: id('item'), uses: 1, heal });
             m.items.push(pot);
             r.items.push(pot.id);
           }
           else if(roll < 0.75) r.items.push(gear('hand', t));
           else if(roll < 0.9) r.items.push(gear('body', t));
           else if(p.effects) {
-            const buff = Generator.#item({ id: id('item'), uses: 1, addFx: [m.effects[1].id], target: 'self' });
+            const addFx = [m.effects[1].id];
+            const buff = Generator.#item({ id: id('item'), uses: 1, addFx, target: 'self' });
             m.items.push(buff);
             r.items.push(buff.id);
           }
@@ -194,7 +235,8 @@ DAE_CORE(DAE => {
       const waves = new Map();
       foes.forEach(f => {
         const e = m.enemies.find(x => x.id === f.type);
-        (waves.get(f.wave) ?? waves.set(f.wave, []).get(f.wave)).push({ hp: e.hp, str: e.str, def: e.def });
+        const wave = waves.get(f.wave) ?? waves.set(f.wave, []).get(f.wave);
+        wave.push({ hp: e.hp, str: e.str, def: e.def });
       });
       let taken = 0;
       for(const wave of [...waves.keys()].sort((a, b) => a - b).map(w => waves.get(w))) {
@@ -210,8 +252,11 @@ DAE_CORE(DAE => {
 
     //#region [ Placement ]
     static #item(fields) {
-      return { id: '', slot: null, hp: 0, str: 0, def: 0, uses: null, heal: 0, key: null, keyUses: 1, breakOnDrop: false,
-        addFx: [], delFx: [], target: 'self', onHit: [], weight: null, ...fields };
+      return {
+        id: '', slot: null, hp: 0, str: 0, def: 0, uses: null, heal: 0, key: null, keyUses: 1,
+        breakOnDrop: false, addFx: [], delFx: [], target: 'self', onHit: [], weight: null,
+        ...fields
+      };
     }
 
     /** Puts `item` in `room`: plainly, in a chest, or as a recipe made from parts spread over `front`. */
@@ -262,7 +307,12 @@ DAE_CORE(DAE => {
       const queue = [from];
       while(queue.length) {
         const r = queue.shift();
-        for(const x of adj.get(r)) if(!dist.has(x)) { dist.set(x, dist.get(r) + 1); queue.push(x); }
+        for(const x of adj.get(r)) {
+          if(!dist.has(x)) {
+            dist.set(x, dist.get(r) + 1);
+            queue.push(x);
+          }
+        }
       }
       return dist;
     }
@@ -273,7 +323,12 @@ DAE_CORE(DAE => {
       while(queue.length) {
         const r = queue.shift();
         if(r === to) break;
-        for(const x of adj.get(r)) if(!prev.has(x)) { prev.set(x, r); queue.push(x); }
+        for(const x of adj.get(r)) {
+          if(!prev.has(x)) {
+            prev.set(x, r);
+            queue.push(x);
+          }
+        }
       }
       const path = [];
       for(let r = to; r !== null && r !== undefined; r = prev.get(r)) path.unshift(r);
@@ -290,8 +345,13 @@ DAE_CORE(DAE => {
           if(g.id === closed) continue;
           const open = g.lock.every(c => reach.has(keyRoom.get(c.v)));
           if(!open) continue;
-          for(const [a, b] of g.dir === 'both' ? [[g.a, g.b], [g.b, g.a]] : [[g.a, g.b]])
-            if(reach.has(a) && !reach.has(b)) { reach.add(b); grew = true; }
+          const ends = g.dir === 'both' ? [[g.a, g.b], [g.b, g.a]] : [[g.a, g.b]];
+          for(const [a, b] of ends) {
+            if(reach.has(a) && !reach.has(b)) {
+              reach.add(b);
+              grew = true;
+            }
+          }
         }
       }
       return reach;

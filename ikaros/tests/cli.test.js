@@ -7,22 +7,36 @@ const { main } = require('../cli.js');
 
 /** Runs the CLI, returning [exit code, printed text]. */
 function run(...argv) {
-  const lines = [], log = console.log, err = console.error, write = process.stdout.write;
+  const lines = [];
+  const log = console.log;
+  const err = console.error;
+  const write = process.stdout.write;
   console.log = console.error = (...a) => lines.push(a.join(' '));
-  process.stdout.write = s => { lines.push(String(s).replace(/\n$/, '')); return true; };
-  try { return [main(argv), lines.join('\n')]; }
-  finally { console.log = log; console.error = err; process.stdout.write = write; }
+  process.stdout.write = s => {
+    lines.push(String(s).replace(/\n$/, ''));
+    return true;
+  };
+  try {
+    return [main(argv), lines.join('\n')];
+  }
+  finally {
+    console.log = log;
+    console.error = err;
+    process.stdout.write = write;
+  }
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ikaros-'));
-const A = path.join(dir, 'a.toon'), B = path.join(dir, 'b.json');
+const A = path.join(dir, 'a.toon');
+const B = path.join(dir, 'b.json');
 fs.writeFileSync(A, 'name: x\nrooms[2]{id,n}:\n  r0,1\n  r1,2\n');
 fs.writeFileSync(B, JSON.stringify({ name: 'x', rooms: [{ id: 'r1', n: 2 }, { id: 'r0', n: 5 }] }));
 
 test('cli: spyglass convert / get, caliper exit codes', () => {
   const [c1, t1] = run('spyglass', 'convert', A);
   assert.strictEqual(c1, 0);
-  assert.deepStrictEqual(JSON.parse(t1), { name: 'x', rooms: [{ id: 'r0', n: 1 }, { id: 'r1', n: 2 }] });
+  const expected = { name: 'x', rooms: [{ id: 'r0', n: 1 }, { id: 'r1', n: 2 }] };
+  assert.deepStrictEqual(JSON.parse(t1), expected);
   assert.strictEqual(run('spyglass', 'get', A, 'rooms[1].id')[1], '"r1"');
   const [c2, t2] = run('caliper', A, B);
   assert.strictEqual(c2, 1);

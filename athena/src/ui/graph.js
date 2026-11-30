@@ -27,7 +27,9 @@ class Graph {
   }
 
   static snap(p) {
-    return { x: Math.round(p.x / Graph.GRID) * Graph.GRID, y: Math.round(p.y / Graph.GRID) * Graph.GRID };
+    const x = Math.round(p.x / Graph.GRID) * Graph.GRID;
+    const y = Math.round(p.y / Graph.GRID) * Graph.GRID;
+    return { x, y };
   }
 
   /** Dot grid behind the map, in map units, so it pans and zooms with it. */
@@ -64,16 +66,22 @@ class Graph {
     const pts = [...App.pos.values()];
     if(!pts.length) return;
     const pad = 90;
-    const minX = Math.min(...pts.map(p => p.x)) - pad, maxX = Math.max(...pts.map(p => p.x)) + pad;
-    const minY = Math.min(...pts.map(p => p.y)) - pad, maxY = Math.max(...pts.map(p => p.y)) + pad;
-    const w = Math.max(maxX - minX, 400), h = Math.max(maxY - minY, 300);
-    DAE.View.fit(Graph.view, Graph.#rect(), { x: (minX + maxX - w) / 2, y: (minY + maxY - h) / 2, w, h }, { pad: 0, min: Graph.ZOOM[0], max: Graph.ZOOM[1] });
+    const minX = Math.min(...pts.map(p => p.x)) - pad;
+    const maxX = Math.max(...pts.map(p => p.x)) + pad;
+    const minY = Math.min(...pts.map(p => p.y)) - pad;
+    const maxY = Math.max(...pts.map(p => p.y)) + pad;
+    const w = Math.max(maxX - minX, 400);
+    const h = Math.max(maxY - minY, 300);
+    const box = { x: (minX + maxX - w) / 2, y: (minY + maxY - h) / 2, w, h };
+    const limits = { pad: 0, min: Graph.ZOOM[0], max: Graph.ZOOM[1] };
+    DAE.View.fit(Graph.view, Graph.#rect(), box, limits);
     Graph.#apply();
   }
 
   /** Zooms by f (> 1: in) around a map point (the center when omitted). */
   static zoom(f, at) {
-    const r = Graph.#rect(), s = at ? DAE.View.toScreen(Graph.view, r, at.x, at.y) : { x: undefined, y: undefined };
+    const r = Graph.#rect();
+    const s = at ? DAE.View.toScreen(Graph.view, r, at.x, at.y) : { x: undefined, y: undefined };
     DAE.View.zoomAt(Graph.view, r, f, s.x, s.y, Graph.ZOOM[0], Graph.ZOOM[1]);
     Graph.#apply();
   }
@@ -100,13 +108,20 @@ class Graph {
     const edit = App.mode === 'edit';
     if(e.button === 2) {
       // right: drag from a room links it (to a room, or to a new room on empty space); a plain click opens the menu
-      Graph.#drag = hit?.kind === 'room' && edit ? { kind: 'link', from: hit.id, start: p, moved: false } : { kind: 'menu', hit, start: p };
+      if(hit?.kind === 'room' && edit) {
+        Graph.#drag = { kind: 'link', from: hit.id, start: p, moved: false };
+      }
+      else Graph.#drag = { kind: 'menu', hit, start: p };
       return;
     }
-    if(hit?.kind === 'room' && edit) Graph.#drag = { kind: 'move', id: hit.id, start: p, from: { ...App.pos.get(hit.id) }, moved: false };
+    if(hit?.kind === 'room' && edit) {
+      const from = { ...App.pos.get(hit.id) };
+      Graph.#drag = { kind: 'move', id: hit.id, start: p, from, moved: false };
+    }
     else if(hit) Graph.#drag = { kind: 'click', hit };
     else {
-      Graph.#drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, view: { ...Graph.view }, moved: false };
+      const view = { ...Graph.view };
+      Graph.#drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, view, moved: false };
       Graph.$el.classList.add('panning');
     }
   }
@@ -125,8 +140,13 @@ class Graph {
       d.moved = true;
       Graph.$el.classList.add('moving');
       // shared/snap.js: line up with other rooms (pink guide), else the grid; Alt moves freely
-      const raw = { x: p.x - d.start.x, y: p.y - d.start.y }, others = [...App.pos].filter(([id]) => id !== d.id).map(([, q]) => ({ x: q.x, y: q.y, w: 0, h: 0 }));
-      const s = e.altKey ? { off: raw, guides: [] } : DAE.Snap.move({ x: d.from.x, y: d.from.y, w: 0, h: 0 }, raw, others, { tol: 8 / Graph.view.zoom, grid: Graph.GRID });
+      const raw = { x: p.x - d.start.x, y: p.y - d.start.y };
+      const others = [...App.pos]
+        .filter(([id]) => id !== d.id)
+        .map(([, q]) => ({ x: q.x, y: q.y, w: 0, h: 0 }));
+      const snapOpts = { tol: 8 / Graph.view.zoom, grid: Graph.GRID };
+      const fromBox = { x: d.from.x, y: d.from.y, w: 0, h: 0 };
+      const s = e.altKey ? { off: raw, guides: [] } : DAE.Snap.move(fromBox, raw, others, snapOpts);
       const to = { x: Math.round(d.from.x + s.off.x), y: Math.round(d.from.y + s.off.y) };
       d.guides = s.guides;
       const cur = App.pos.get(d.id);
@@ -155,12 +175,17 @@ class Graph {
       }
       if(!$pre) return;
       // over another room: link to its center; over empty space: to the ghost of the room the drop will create (snapped)
-      const over = Graph.#hit(e.target), g = Graph.snap(p);
+      const over = Graph.#hit(e.target);
+      const g = Graph.snap(p);
       const end = over?.kind === 'room' ? App.pos.get(over.id) ?? g : g;
-      const $line = $pre.querySelector('line'), $ghost = $pre.querySelector('circle');
-      $line.setAttribute('x1', a.x); $line.setAttribute('y1', a.y);
-      $line.setAttribute('x2', end.x); $line.setAttribute('y2', end.y);
-      $ghost.setAttribute('cx', g.x); $ghost.setAttribute('cy', g.y);
+      const $line = $pre.querySelector('line');
+      const $ghost = $pre.querySelector('circle');
+      $line.setAttribute('x1', a.x);
+      $line.setAttribute('y1', a.y);
+      $line.setAttribute('x2', end.x);
+      $line.setAttribute('y2', end.y);
+      $ghost.setAttribute('cx', g.x);
+      $ghost.setAttribute('cy', g.y);
       $ghost.style.display = over?.kind === 'room' ? 'none' : '';
     }
   }
@@ -171,7 +196,8 @@ class Graph {
     if(!$svg) return;
     $svg.querySelector('#snap-guides')?.remove();
     if(!list?.length) return;
-    const w = 1.5 / Graph.view.zoom, ext = 60;
+    const w = 1.5 / Graph.view.zoom;
+    const ext = 60;
     $svg.insertAdjacentHTML('beforeend', `<g id="snap-guides" pointer-events="none" stroke="${DAE.Svg.C.pink ?? '#FF79C6'}" stroke-width="${w}" stroke-dasharray="${4 / Graph.view.zoom}">`
       + list.map(g => g.ax === 'x' ? `<line x1="${g.at}" y1="${g.lo - ext}" x2="${g.at}" y2="${g.hi + ext}"/>` : `<line x1="${g.lo - ext}" y1="${g.at}" x2="${g.hi + ext}" y2="${g.at}"/>`).join('') + '</g>');
   }
@@ -188,15 +214,22 @@ class Graph {
       if(d.moved || !e.target.closest?.('#graph')) return;
       return dbl ? Inspector.addRoom(Graph.snap(Graph.#point(e))) : App.select(null);
     }
-    if(d.kind === 'click') return dbl && d.hit.kind === 'passage' ? Inspector.splitPassage(d.hit.id) : App.select(d.hit.id);
+    if(d.kind === 'click') {
+      if(dbl && d.hit.kind === 'passage') return Inspector.splitPassage(d.hit.id);
+      return App.select(d.hit.id);
+    }
     if(d.kind === 'move') return App.select(d.id);
     if(d.kind === 'menu') return Menu.open(e, d.hit, d.start);
     if(d.kind === 'link') {
       Graph.#svg()?.querySelector('#link-preview')?.remove();
       if(!d.moved) return Menu.open(e, { kind: 'room', id: d.from }, d.start);
       const hit = Graph.#hit(e.target);
-      if(hit?.kind === 'room') { if(hit.id !== d.from) Inspector.addPassage(d.from, hit.id); }
-      else if(e.target.closest?.('#graph')) Inspector.addLinkedRoom(d.from, Graph.snap(Graph.#point(e)));
+      if(hit?.kind === 'room') {
+        if(hit.id !== d.from) Inspector.addPassage(d.from, hit.id);
+      }
+      else if(e.target.closest?.('#graph')) {
+        Inspector.addLinkedRoom(d.from, Graph.snap(Graph.#point(e)));
+      }
     }
   }
   //#endregion
