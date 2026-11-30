@@ -6,11 +6,13 @@
     "athena": "athena/cli.js",
     "apollo": "apollo/cli.js",
     "ikaros": "ikaros/cli.js",
-    "hestia": "hestia/cli.js"
+    "hestia": "hestia/cli.js",
+    "hephaestus": "hephaestus/cli.js",
+    "hermes": "hermes/cli.js"
   },
-  "description": "Toolbox of adventure-puzzle tools. Ikaros: small tools. Hestia: board with live tool widgets. Athena: room explorer. Apollo: music and sound effects.",
+  "description": "Toolbox of adventure-puzzle tools. Ikaros: small tools. Hestia: board with live tool widgets. Athena: room explorer. Apollo: music and sound effects. Hephaestus: map generator lab. Hermes: dialog trees.",
   "scripts": {
-    "test": "node --test \"shared/tests/*.test.js\" \"athena/tests/*.test.js\" \"apollo/tests/*.test.js\" \"hestia/tests/*.test.js\" \"ikaros/tests/*.test.js\"",
+    "test": "node --test \"shared/tests/*.test.js\" \"athena/tests/*.test.js\" \"apollo/tests/*.test.js\" \"hestia/tests/*.test.js\" \"ikaros/tests/*.test.js\" \"hephaestus/tests/*.test.js\" \"hermes/tests/*.test.js\"",
     "icons": "node shared/icons/build.js",
     "packs": "node apollo/tools/pack.js"
   }

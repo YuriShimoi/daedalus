@@ -125,7 +125,7 @@ DAE_CORE(DAE => {
         return B.item(b, 'note', { ...box, md: /^\s*# /.test(body) ? body : `# ${stem(name)}\n\n${body}`, ...tint });
       }
       const isText = /\.(toon|json)$/i.test(name), kind = B.widgetKind(name, Obsidian.mime(name), isText ? Obsidian.text(bytes) : null);
-      if(kind === 'athena' || kind === 'apollo') {
+      if(B.WIDGET_TOOLS.includes(kind)) {
         const a = B.addAsset(b, { name, mime: isText ? 'text/toon' : Obsidian.mime(name), data: Obsidian.b64(bytes) });
         return B.item(b, 'widget', { ...box, tool: kind, asset: a.id, name, audio: null, ...(kind === 'apollo' ? { fit: true } : {}) });
       }

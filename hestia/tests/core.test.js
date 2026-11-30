@@ -53,6 +53,16 @@ test('TOON round trip keeps items, edges and assets', () => {
   assert.strictEqual(b.assets.length, 0);   // unused asset dropped
 });
 
+test('widget kinds: Hephaestus recipes and Hermes files become their widgets', () => {
+  const recipe = ['app: hephaestus', 'version: 1', 'stages[0]:', ''].join('\n');
+  const dialogs = ['app: hermes', 'version: 1', 'nodes[0]:', ''].join('\n');
+  assert.strictEqual(Board.widgetKind('map.heph.toon', '', recipe), 'hephaestus');
+  assert.strictEqual(Board.widgetKind('talk.hermes.toon', '', dialogs), 'hermes');
+  assert.ok(Board.WIDGET_TOOLS.includes('hermes'));
+  const canvas = JSON.stringify({ nodes: [], edges: [] });
+  assert.strictEqual(Board.widgetKind('plan.canvas', '', canvas), 'canvas');
+});
+
 test('search finds notes, text and edge labels', () => {
   const { b, a, c } = board();
   Board.edge(b, a.id, c.id, { label: 'secret door' });

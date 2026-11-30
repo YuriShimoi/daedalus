@@ -1,0 +1,44 @@
+app: hermes
+version: 1
+title: The gate
+speakers[2]{id,name,color}:
+  guard,Gate guard,#50FA7B
+  merchant,Old merchant,#FFB86C
+vars[3]{name,init}:
+  gold,3
+  met_guard,false
+  has_pass,false
+dialogs[2]{id,title}:
+  gate,Gate guard
+  market,Old merchant
+nodes[30]{id,dialog,parent,kind,speaker,text,cond,events,once,to}:
+  g2,gate,,line,guard,You again.,met_guard,,,
+  g1,gate,,line,guard,Halt! Who goes there?,!met_guard,set:met_guard,,
+  hub,gate,,line,guard,What do you want?,,,,
+  c1,gate,hub,choice,,Let me through.,,,,
+  g3,gate,c1,line,guard,Show me a pass.,,,,
+  c1a,gate,g3,choice,,Here it is.,has_pass,,,
+  g4,gate,c1a,line,guard,All in order. Go on.,,emit:open_gate,,
+  e1,gate,c1a,end,,Through the gate,,,,
+  c1b,gate,g3,choice,,I don't have one.,,,,
+  g5,gate,c1b,line,guard,Then you stay here.,,,,
+  j1,gate,c1b,jump,,,,,,hub
+  c2,gate,hub,choice,,Where can I get a pass?,,,true,
+  g6,gate,c2,line,guard,"The old merchant sells them, for 5 gold.",,,,
+  j2,gate,c2,jump,,,,,,hub
+  c3,gate,hub,choice,,Slip him 2 gold.,gold>=2+!has_pass,add:gold=-2,true,
+  g7,gate,c3,line,guard,"Hmph. Here, a pass. I saw nothing.",,set:has_pass,,
+  j3,gate,c3,jump,,,,,,hub
+  c4,gate,hub,choice,,Nothing. Bye.,,,,
+  g8,gate,c4,line,guard,"Move along, then.",,,,
+  m1,market,,line,merchant,Passes! Fresh passes!,,,,
+  mhub,market,,line,merchant,"Anything for you, friend?",,,,
+  mc1,market,mhub,choice,,Buy a pass (5 gold).,gold>=5+!has_pass,add:gold=-5+set:has_pass,,
+  m2,market,mc1,line,merchant,A fine pass. Don't lose it.,,,,
+  mj1,market,mc1,jump,,,,,,mhub
+  mc2,market,mhub,choice,,Sell a trinket (+3 gold).,,add:gold=3,true,
+  m3,market,mc2,line,merchant,Hm. I'll take it.,,,,
+  mj2,market,mc2,jump,,,,,,mhub
+  mc3,market,mhub,choice,,Walk to the gate.,,,,
+  mj3,market,mc3,jump,,,,,,hub
+  mc4,market,mhub,choice,,Leave.,,,,

@@ -18,19 +18,21 @@ Hestia is the Daedalus board: one infinite canvas to draw on, keep Markdown note
 | T | Text | click and type; Esc or a click outside ends it |
 | N | Note | Markdown card: headings, **bold**, *italic*, `code`, lists, `- [ ]` checkboxes (click to tick), links, quotes, code blocks |
 | I | Image | pick an image; or paste (Ctrl+V) or drop one |
-| W | Widget | pick an Athena map, an Apollo `.toon` or an audio file |
+| W | Widget | pick an Athena map, an Apollo `.toon` or an audio file, a Hephaestus recipe or a Hermes dialog file |
 
 **Groups:** select items and right-click → *Group selection* (Ctrl+G; Ctrl+Shift+G or *Ungroup* removes the frame). A group's frame sizes itself around its members; drop an item inside a frame to add it, drag it out to take it out (a group left empty goes away). Double-click the label to rename.
 
 **Links between items (Obsidian canvas):** select an item and drag one of its four side dots onto another item. Dropping on an empty spot makes a new linked note. Double-click a link to give it a label; click it to select (color, delete).
 
 ## Widgets
-Widgets are windows on the board: drag the title bar to move, the corner grip (or the selection handles) to resize. A new player window takes the height of its content. Right-click a widget for **Open in Athena / Apollo (new tab)**, Replace file, Save file and the widget's own options. Dropping a `.toon` or an audio file on the board makes the right widget.
+Widgets are windows on the board: drag the title bar to move, the corner grip (or the selection handles) to resize. A new player window takes the height of its content. Right-click a widget for **Open in Athena / Apollo / Hephaestus / Hermes (new tab)**, Replace file, Save file and the widget's own options. Dropping a `.toon` or an audio file on the board makes the right widget.
 - **Athena map:** every room, passage, lock, item and icon at its saved position. The step bar replays the map's route: ◀ previous, the current step (`2/16 · take sword`), next ▶, and a route picker when the map has more than one. Wheel zooms and drag pans inside the window; the fit button (or a double-click on the map) shows every room again. A map without a route shows its start.
 - **Apollo player:** play / pause, a waveform seek bar, time, loop and volume.
   - Audio files: `.wav`, `.mp3`, `.ogg`, `.m4a`, `.mp4` (its audio), `.flac`, `.webm`.
   - Apollo songs are rendered on your machine and encoded to **Opus (Ogg, 128 kb/s)**, about 1/10 of a WAV, and kept in the board so they render once (again only when the song changes). With the song's loop on, the loop range is rendered as a seamless loop. Browsers without Opus encoding keep a WAV instead.
   - Apollo SFX projects list their sounds and mixes; click one to play it.
+- **Hephaestus map:** the recipe's map fitted in the window, crisp cells, with the rooms outlined. The bar steps through seeds (◀ `seed#1` ▶), shows the open share, the region count and the rooms, picks the stage to stop after (*All stages*, or *After 2 · Cellular* to see one step), and the half-circle button switches the colors (gray, bands, binary).
+- **Hermes dialog:** plays the dialog on the board. Lines show as a chat with the speaker's color, choices as buttons. The bar picks the dialog (when the file has more than one), steps back one pick, or restarts. The variables the play changed show at the bottom. The wheel scrolls the chat (Ctrl+wheel still zooms the board).
 
 ## Files
 - **Save / Open** (Ctrl+S / Ctrl+O): one `.hestia.toon` file holds everything, images and widget files included. Ctrl+Shift+S saves as.
@@ -54,7 +56,7 @@ hestia export board.toon --to canvas -o Plan.canvas  back to Obsidian; images an
 hestia add board.toon map.toon song.toon pic.png note.md other.canvas [--at x,y]
 hestia edit board.toon "<op>" "<op>" ...
 hestia info board.toon | hestia list board.toon     overview / one line per item (ids for edit ops)
-hestia render board.toon -o board.svg [--ids 1,2]   picture (Athena maps drawn in their widgets)
+hestia render board.toon -o board.svg [--ids 1,2]   picture (Athena maps, Hephaestus maps and Hermes openings drawn in their widgets)
 hestia convert board.toon --to json -o board.json
 ```
 **Edit ops** (new items without `x= y=` go to the right of the board; colors: white gray pink purple cyan green yellow orange red dark none or `#hex`; `

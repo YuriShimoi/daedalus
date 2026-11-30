@@ -1,0 +1,29 @@
+app: hephaestus
+version: 1
+name: Perlin + Cellular + Drunken
+seed: forge
+width: 128
+height: 128
+view:
+  mode: bands
+  floor: 0.5
+  rooms: true
+  bands[7]{at,color,name}:
+    0.3,#1E3A5F,deep water
+    0.42,#2E5C8A,water
+    0.48,#D9C38C,sand
+    0.65,#5E9C4B,grass
+    0.78,#3B6B35,forest
+    0.9,#7A7166,rock
+    1,#EDEDED,snow
+test:
+  seeds: 30
+  openMin: 0
+  openMax: 1
+  connected: false
+  minRooms: 0
+stages[4]{type,on,blend,amount,kind,feature,shape,scale,octaves,lacunarity,gain,warp,angle,offsetX,offsetY,stretch,drop,iterations,variants,basis,dissemination,check,smooth,walkers,length,fill,border,radius,bias,start,restart,additive}:
+  noise,true,replace,1,perlin,f1,radial,5,4,2,0.5,1.5,0,0,0,true,,,,,,,,,,,,,,,,
+  cellular,true,add,0.6,,,,,,,,,,,,,0.04,50,"1,0.7,0.3",0,3,1,3,,,,,,,,,
+  normalize,true,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+  walk,true,mask,1,,,,,,,,,,,,,,,,,,,7,10,0.15,0.5,1,0,0,center,continue,false

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hermes · Daedalus</title>
+  <link rel="icon" type="image/svg+xml" href="assets/hermes.svg">
+  <link rel="icon" type="image/x-icon" href="assets/hermes.ico" sizes="any">
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="top">
+    <a class="brand" href="../index.html" title="Daedalus toolbox">
+      <img class="dae" src="../assets/daedalus.svg" alt="Daedalus">
+      <span class="vr"></span>
+      <img class="ic" src="assets/hermes.svg" alt="">
+      Hermes
+    </a>
+    <div class="group" id="file-bar"></div>
+    <span class="sep"></span>
+    <div class="group" id="history-bar"></div>
+    <span class="sep"></span>
+    <div class="seg top-seg" id="view-switch"></div>
+    <span class="sp"></span>
+    <span class="chip" id="issues-chip"></span>
+    <button id="export-btn"></button>
+    <div class="file"><b id="file-name">untitled.hermes.toon</b><span id="file-state"></span></div>
+  </header>
+
+  <aside id="rail"></aside>
+
+  <main id="center">
+    <section class="pane-tree" id="tree-pane">
+      <div class="tree-head" id="tree-head"></div>
+      <div class="tree" id="tree" tabindex="-1"></div>
+      <div class="hint">
+        Enter: next node · Ctrl+Enter: child · Tab / Shift+Tab: indent · Alt+↑↓: move ·
+        Ctrl+1..4: line, choice, jump, end · Ctrl+Del: delete · ↑↓: rows
+      </div>
+    </section>
+    <section class="pane-graph" id="graph-pane">
+      <svg id="graph"></svg>
+      <div class="graph-tools" id="graph-tools"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+  </main>
+
+  <aside id="side">
+    <nav class="tabs" id="tabs"></nav>
+    <div class="pane" id="side-pane"></div>
+  </aside>
+
+  <div id="toast"></div>
+  <div id="drop-hint">
+    <div>Drop a dialog file to open it</div>
+  </div>
+
+  <script src="../shared/core.js"></script>
+  <script src="../shared/rng.js"></script>
+  <script src="../shared/toon.js"></script>
+  <script src="../shared/history.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/handoff.js"></script>
+  <script src="../shared/menu.js"></script>
+  <script src="../shared/files.js"></script>
+  <script src="../shared/store.js"></script>
+  <script src="../shared/viewport.js"></script>
+  <script src="../shared/dom.js"></script>
+  <script src="src/core/dialogs.js"></script>
+  <script src="src/core/cond.js"></script>
+  <script src="src/core/runner.js"></script>
+  <script src="src/core/flow.js"></script>
+  <script src="src/core/check.js"></script>
+  <script src="src/core/layout.js"></script>
+  <script src="src/core/export.js"></script>
+  <script src="src/ui/app.js"></script>
+  <script src="src/ui/rail.js"></script>
+  <script src="src/ui/tree.js"></script>
+  <script src="src/ui/graph.js"></script>
+  <script src="src/ui/inspector.js"></script>
+  <script src="src/ui/play.js"></script>
+  <script src="src/ui/main.js"></script>
+</body>
+</html>

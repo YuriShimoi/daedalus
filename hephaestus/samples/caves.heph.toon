@@ -1,0 +1,28 @@
+app: hephaestus
+version: 1
+name: Caves
+seed: forge
+width: 128
+height: 128
+view:
+  mode: binary
+  floor: 0.5
+  rooms: true
+  bands[7]{at,color,name}:
+    0.3,#1E3A5F,deep water
+    0.42,#2E5C8A,water
+    0.48,#D9C38C,sand
+    0.65,#5E9C4B,grass
+    0.78,#3B6B35,forest
+    0.9,#7A7166,rock
+    1,#EDEDED,snow
+test:
+  seeds: 30
+  openMin: 0.35
+  openMax: 0.8
+  connected: true
+  minRooms: 0
+stages[3]{type,on,blend,amount,walls,birth,survive,steps,border,level,minRegion,minHole,keepLargest,width}:
+  cave,true,replace,1,0.45,5,4,5,true,,,,,
+  cleanup,true,,,,,,,,0.5,30,20,false,
+  connect,true,,,,,,,,0.5,,,,1

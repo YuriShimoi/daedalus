@@ -77,6 +77,56 @@ function athenaSvg(b, it, w, h) {
     return `<svg x="0" y="30" width="${w}" height="${h - 30}" ${/viewBox="[^"]+"/.exec(svg)[0]}>${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
   } catch { return ''; }
 }
+/** Hephaestus: the recipe's map as an embedded PNG under the title bar. */
+function hephaestusSvg(b, it, w, h) {
+  try {
+    require('../hephaestus/src/core/index.js');
+    const zlib = require('zlib');
+    const text = Buffer.from(Board.asset(b, it.asset).data, 'base64').toString('utf8');
+    const recipe = DAE.Recipe.parse(text);
+    const { field } = DAE.Recipe.run(recipe);
+    const pixels = DAE.Recipe.pixels(field, recipe.view);
+    const png = Buffer.from(DAE.Export.png(field.w, field.h, pixels, zlib.deflateSync)).toString('base64');
+    const areaH = h - 30;
+    const scale = Math.min(w / field.w, areaH / field.h);
+    const iw = field.w * scale;
+    const ih = field.h * scale;
+    const x = (w - iw) / 2;
+    const y = 30 + (areaH - ih) / 2;
+    return `<image x="${x}" y="${y}" width="${iw}" height="${ih}" href="data:image/png;base64,${png}" style="image-rendering:pixelated"/>`;
+  }
+  catch {
+    return '';
+  }
+}
+
+/** Hermes: the first dialog played up to its first menu, as text lines. */
+function hermesSvg(b, it, w, h) {
+  try {
+    require('../hermes/src/core/index.js');
+    const text = Buffer.from(Board.asset(b, it.asset).data, 'base64').toString('utf8');
+    const doc = DAE.Dialogs.parse(text);
+    const result = DAE.Runner.script(doc, doc.dialogs[0].id);
+    const names = new Map(doc.speakers.map(s => [s.id, s.name]));
+    const lines = result.log.filter(e => e.type === 'line').map(e => {
+      const who = names.get(e.speaker) ?? e.speaker;
+      return who ? `${who}: ${e.text}` : e.text;
+    });
+    result.options.forEach((c, k) => lines.push(`${k + 1}. ${c.text}`));
+    const room = Math.max(1, Math.floor((h - 44) / 18));
+    return Draw.text(lines.slice(0, room), 10, 50, 12, '#FFFFFF');
+  }
+  catch {
+    return '';
+  }
+}
+
+function widgetSvg(b, it, w, h) {
+  if(it.tool === 'athena') return athenaSvg(b, it, w, h);
+  if(it.tool === 'hephaestus') return hephaestusSvg(b, it, w, h);
+  if(it.tool === 'hermes') return hermesSvg(b, it, w, h);
+  return '';
+}
 //#endregion
 
 //#region [ Commands ]
@@ -150,9 +200,11 @@ const commands = {
       }
       else {
         const isText = /\.(toon|json)$/i.test(name), kind = Board.widgetKind(name, mime, isText ? Buffer.from(bytes).toString('utf8') : null);
-        if(kind !== 'athena' && kind !== 'apollo') throw new Error(`${name}: not an image, .md, .canvas, Athena map, Apollo project or audio file`);
+        if(!Board.WIDGET_TOOLS.includes(kind)) {
+          throw new Error(`${name}: not an image, .md, .canvas, Athena map, Apollo project or audio, Hephaestus recipe or Hermes dialog`);
+        }
         const a = Board.addAsset(b, { name, mime: isText ? 'text/toon' : mime, data: Obsidian.b64(bytes) });
-        const it = Board.item(b, 'widget', { x, y, tool: kind, asset: a.id, name, audio: null, ...(kind === 'apollo' ? { h: 140, fit: true } : {}) });
+        const it = Board.item(b, 'widget', { x, y, tool: kind, asset: a.id, name, audio: null, ...(kind === 'apollo' ? { h: 140, fit: true } : {}), ...(kind === 'hermes' ? { w: 340, h: 420 } : {}) });
         b.items.push(it); made = [it.id];
       }
       Board.bind(b);
@@ -217,7 +269,7 @@ const commands = {
     const b = load(args._[0]);
     if(!args.o) throw new Error('missing -o board.svg');
     const items = args.ids ? String(args.ids).split(',').map(id => Board.find(b, Number(id))).filter(Boolean) : b.items;
-    const svg = Draw.board(b, items, { widget: (it, w, h) => it.tool === 'athena' ? athenaSvg(b, it, w, h) : '' });
+    const svg = Draw.board(b, items, { widget: (it, w, h) => widgetSvg(b, it, w, h) });
     fs.writeFileSync(args.o, svg);
     console.log(`${args.o}: ${items.length} items, ${/width="(\d+)" height="(\d+)"/.exec(svg).slice(1).join('x')}`);
     return 0;

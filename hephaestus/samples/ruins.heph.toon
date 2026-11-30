@@ -1,0 +1,28 @@
+app: hephaestus
+version: 1
+name: Overgrown ruins
+seed: forge
+width: 128
+height: 128
+view:
+  mode: binary
+  floor: 0.5
+  rooms: true
+  bands[7]{at,color,name}:
+    0.3,#1E3A5F,deep water
+    0.42,#2E5C8A,water
+    0.48,#D9C38C,sand
+    0.65,#5E9C4B,grass
+    0.78,#3B6B35,forest
+    0.9,#7A7166,rock
+    1,#EDEDED,snow
+test:
+  seeds: 30
+  openMin: 0.2
+  openMax: 0.6
+  connected: true
+  minRooms: 6
+stages[3]{type,on,blend,amount,layout,roomMin,roomMax,depth,rooms,gap,loops,corridor,walkers,length,fill,border,radius,bias,start,restart,additive,smooth,level,width}:
+  rooms,true,replace,1,scatter,4,12,4,18,2,0.3,1,,,,,,,,,,,,
+  walk,true,max,1,,,,,,,,,10,0.15,0.25,1,0,0,random,continue,false,3,,
+  connect,true,,,,,,,,,,,,,,,,,,,,,0.5,1

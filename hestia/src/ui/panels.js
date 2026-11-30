@@ -102,7 +102,7 @@ class Panels {
       }
       if(items.length) {
         out.push('<span class="sep"></span>');
-        if(items.length > 1) out.push(...[['left', 'Align left'], ['hcenter', 'Center'], ['top', 'Align top'], ['vcenter', 'Middle']].map(([k, t]) => `<button data-align="${k}" title="${t}">${t}</button>`));
+        if(items.length > 1) out.push(...[['left', 'Left'], ['hcenter', 'Center'], ['top', 'Top'], ['vcenter', 'Middle']].map(([k, t]) => `<button data-align="${k}" title="${t}">${t}</button>`));
         out.push(`<button data-act="front" title="Bring to front (Ctrl+])">Front</button><button data-act="back" title="Send to back (Ctrl+[)">Back</button>`);
         out.push(`<button data-act="dup" title="Duplicate (Ctrl+D)">${I('clone')}</button><button data-act="lock" title="Lock">${I('lock')}</button><button data-act="delete" title="Delete (Del)">${I('trash')}</button>`);
       }
@@ -117,7 +117,7 @@ class Panels {
     const h = {
       select: 'Click to select · drag to move (snaps; hold Alt to move freely) · drag the board to box-select · double-click: text · wheel: pan · Ctrl+wheel: zoom · drag a selected item\'s side dot to link it',
       hand: 'Drag to pan',
-      note: 'Click to place a Markdown note', image: 'Click to place an image (or paste / drop one)', widget: 'Click to place a widget: pick an Athena map, an Apollo .toon or an audio file',
+      note: 'Click to place a Markdown note', image: 'Click to place an image (or paste / drop one)', widget: 'Click to place a widget: an Athena map, an Apollo .toon or audio file, a Hephaestus recipe or a Hermes dialog',
     };
     return h[App.tool] ?? '';
   }
@@ -199,7 +199,7 @@ class Panels {
     $e.dataset.built = App.fileName;
     const recent = Files.recent();
     $e.innerHTML = `<div class="start"><h2>An empty board</h2>
-      <p>Draw, write Markdown notes, paste images, link cards, and drop an Athena map, an Apollo song or an audio file to get a live widget.</p>
+      <p>Draw, write Markdown notes, paste images, link cards, and drop an Athena map, an Apollo song or audio file, a Hephaestus recipe or a Hermes dialog to get a live widget.</p>
       <div class="row"><button data-e="note">${DAE.Icons.html('note-sticky')} Note</button><button data-e="widget">${DAE.Icons.html('window-maximize')} Widget</button><button data-e="open">${DAE.Icons.html('folder-open')} Open board</button></div>
       ${recent.length ? `<div class="section">Recent</div><div class="recent">${recent.map((r, i) => `<button data-recent="${i}"><span>${DAE.Markdown.esc(r.name)}</span><span>${new Date(r.time).toLocaleDateString()}</span></button>`).join('')}</div>` : ''}</div>`;
     $e.onclick = e => {

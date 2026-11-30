@@ -2,6 +2,9 @@
 // autosave and recent boards (shared/store.js: IndexedDB, boards with images outgrow localStorage),
 // adding images, tool files and audio by picker, drop or paste, and object URLs for assets.
 class Files {
+  static NOT_WIDGET = 'not an image, an Athena map, an Apollo project or audio file, '
+    + 'a Hephaestus recipe or a Hermes dialog file.';
+
   static #types = [{ description: 'Hestia board or Obsidian canvas', accept: { 'text/plain': ['.toon'], 'application/json': ['.json', '.canvas'] } }];
   static #urls = new Map();   // asset id -> object URL
   static recentList = [];
@@ -81,11 +84,12 @@ class Files {
           if(files.length === 1 && (!App.dirty || confirm(`Open the board "${f.name}"? Unsaved changes here will be lost.`))) Files.#loadText(text, f.name, null);
           continue;
         }
-        if(!kind) { alert(`${f.name}: not an image, an Athena map, an Apollo project or an audio file.`); continue; }
+        if(!kind) { alert(`${f.name}: ${Files.NOT_WIDGET}`); continue; }
         App.change(b => {
           const a = Board.addAsset(b, { name: f.name, mime: isText ? 'text/toon' : mime, data: AudioKit.toB64(bytes) });
           const it = Board.item(b, 'widget', { tool: kind, asset: a.id, name: f.name, audio: null });
           if(kind === 'apollo') Object.assign(it, { h: 140, fit: true });   // the player sets its height once it knows its content
+          if(kind === 'hermes') Object.assign(it, { w: 340, h: 420 });
           Object.assign(it, { x: at.x - it.w / 2 + dx, y: at.y - it.h / 2 + dx });
           b.items.push(it);
           made.push(it.id);
@@ -124,7 +128,7 @@ class Files {
   static async #replace(it, f) {
     const bytes = await Files.#read(f), mime = f.type || Files.#mime(f.name), isText = /\.(toon|json|txt)$/i.test(f.name);
     const kind = Widgets.kindOf(f.name, mime, isText ? new TextDecoder().decode(bytes) : null);
-    if(kind !== 'athena' && kind !== 'apollo') return alert(`${f.name}: not an Athena map, an Apollo project or an audio file.`);
+    if(!Board.WIDGET_TOOLS.includes(kind)) return alert(`${f.name}: ${Files.NOT_WIDGET}`);
     App.change(b => {
       const a = Board.addAsset(b, { name: f.name, mime: isText ? 'text/toon' : mime, data: AudioKit.toB64(bytes) });
       Object.assign(it, { tool: kind, asset: a.id, name: f.name, audio: null });

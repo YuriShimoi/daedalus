@@ -7,7 +7,7 @@ class Tools {
     ['pen', 'pen', 'P', 'Pen'], ['shape', 'square', 'R', 'Shape (pick it in the bar above: rectangle, ellipse, diamond, triangle, hexagon, parallelogram, star, cylinder, speech bubble)'],
     ['line', 'minus', 'L', 'Line'], ['arrow', 'arrow-right', 'A', 'Arrow'], ['text', 'font', 'T', 'Text'], null,
     ['note', 'note-sticky', 'N', 'Note card (Markdown)'], ['image', 'image', 'I', 'Image'],
-    ['widget', 'window-maximize', 'W', 'Widget: Athena map, Apollo song or any audio file'],
+    ['widget', 'window-maximize', 'W', 'Widget: Athena map, Apollo song or audio, Hephaestus recipe, Hermes dialog'],
   ];
 
   static drag = null;

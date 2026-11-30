@@ -391,13 +391,18 @@ DAE_CORE(DAE => {
       return added.map(i => i.id).filter(id => Board.find(b, id));
     }
 
-    /** What a file is to Hestia: 'athena' / 'apollo' (widgets), 'board', 'canvas' (Obsidian) or null. */
+    /** Tools that run as widgets. */
+    static WIDGET_TOOLS = ['athena', 'apollo', 'hephaestus', 'hermes'];
+
+    /** What a file is to Hestia: a widget tool (Board.WIDGET_TOOLS), 'board', 'canvas' (Obsidian) or null. */
     static widgetKind(name, mime = '', text = null) {
       if(/^audio\/|^video\/mp4/.test(mime) || /\.(wav|mp3|ogg|oga|opus|m4a|mp4|aac|flac|webm)$/i.test(name)) return 'apollo';
       if(text === null) return null;
       try {
         const t = text.trimStart(), doc = t.startsWith('{') ? JSON.parse(t) : DAE.Toon.decode(text);
         if(doc?.app === 'apollo') return 'apollo';
+        if(doc?.app === 'hephaestus') return 'hephaestus';
+        if(doc?.app === 'hermes') return 'hermes';
         if(doc?.rooms) return 'athena';
         if(doc?.app === 'hestia') return 'board';
         if(Array.isArray(doc?.nodes)) return 'canvas';

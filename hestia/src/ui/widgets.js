@@ -65,7 +65,7 @@ class Widgets {
     return new TextDecoder().decode(AudioKit.fromB64(a.data));
   }
 
-  /** Which widget a dropped file becomes: 'athena', 'apollo' or null. */
+  /** Which widget a dropped file becomes: a tool of Board.WIDGET_TOOLS, 'board', 'canvas' or null. */
   static kindOf(name, mime, text = null) {
     return Board.widgetKind(name, mime, text);
   }
@@ -81,7 +81,8 @@ class Widgets {
 
   /** Right-click rows for a widget item. */
   static menu(it) {
-    const text = Widgets.sourceText(it), name = it.tool === 'athena' ? 'Athena' : 'Apollo';
+    const text = Widgets.sourceText(it);
+    const name = it.tool.charAt(0).toUpperCase() + it.tool.slice(1);
     const rows = [
       [`Open in ${name} (new tab)`, 'up-right-from-square', () => DAE.Handoff.open(`../${it.tool}/index.html`, it.name, text), '', !text],
       ['Open in Ikaros › Spyglass (new tab)', 'ik-spyglass', () => Widgets.toIkaros('spyglass', it.name, text), '', !text],

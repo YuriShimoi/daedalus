@@ -100,6 +100,35 @@ body { display: grid; grid-template: 48px 40px 1fr / var(--rail) 1fr; height: 10
 .aw-bar .lab.err { color: var(--bad); }
 .aw-bar select { padding: 2px 6px; font-size: 12px; }
 
+/* hephaestus widget */
+.hw-map { flex: 1; min-height: 0; background: var(--raised); overflow: hidden; }
+.hw-map canvas { width: 100%; height: 100%; display: block; }
+.hw-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--base); box-shadow: inset 0 1px 0 var(--line); }
+.hw-bar button { padding: 3px 8px; }
+.hw-bar .lab { flex: 1; min-width: 0; font: 12px var(--mono); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hw-bar .lab small { color: var(--muted); margin-right: 6px; }
+.hw-bar select { padding: 2px 6px; font-size: 12px; max-width: 40%; }
+
+/* hermes widget */
+.mw-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--base); box-shadow: inset 0 -1px 0 var(--line); }
+.mw-bar select { flex: 1; min-width: 0; padding: 2px 6px; font-size: 12px; }
+.mw-bar button { padding: 3px 8px; margin-left: auto; }
+.mw-bar select + button { margin-left: 0; }
+.mw-chat { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: var(--raised); }
+.mw-msg { max-width: 88%; padding: 5px 9px; border-radius: var(--r-lg); background: var(--base); font-size: 12.5px; line-height: 1.4; }
+.mw-msg b { display: block; font-size: 11px; }
+.mw-msg.me { align-self: flex-end; background: var(--line); color: #50FA7B; }
+.mw-sys { align-self: center; color: var(--muted); font: 11px var(--mono); }
+.mw-sys.emit { color: var(--warn); }
+.mw-sys.bad { color: var(--bad); }
+.mw-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.mw-opts button { text-align: left; padding: 6px 9px; font-size: 12.5px; color: #50FA7B; background: var(--base); }
+.mw-opts button:hover { background: var(--line); }
+.mw-opts .k { color: var(--muted); font: 11px var(--mono); margin-right: 6px; }
+.mw-vars { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; background: var(--base); font: 11px var(--mono); color: var(--muted); }
+.mw-vars span { background: var(--raised); border-radius: var(--r-sm); padding: 1px 6px; }
+.mw-vars b { color: var(--warn); font-weight: 400; }
+
 /* apollo widget */
 .ap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; overflow: auto; }
 .ap-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
