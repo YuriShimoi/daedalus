@@ -114,11 +114,17 @@ const commands = {
       console.log(`${e.padEnd(7)} presets: ${presets}`);
       console.log(`        params:  ${params}`);
     }
-    console.log(`chip waves: ${Instruments.CHIP_WAVES.join(' ')}`);
+    for(const [engine, choices] of Object.entries(Instruments.CHOICES)) {
+      for(const [field, options] of Object.entries(choices)) {
+        console.log(`${engine} ${field}: ${options.join(' ')}`);
+      }
+    }
     const packs = Samples.list().map(x => `${x.name} (${x.kind})`).join(', ');
     console.log(`sample packs: ${packs}`);
     const rows = Instruments.DRUM_ROWS.join(' ');
     console.log(`drum rows: ${rows} (vol tune decay 0..1), kit mode synth|sample`);
+    console.log(`kit styles (synth): ${Instruments.KIT_STYLES.join(' ')}`);
+    console.log(`song fx: ${Object.entries(DAE.Fx.DEFAULTS).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     console.log(`keyboard templates: ${Keymap.BUILTIN.join(', ')}`);
     const scales = Object.keys(Theory.SCALES).join(' ');
     console.log(`keys: ${Theory.NAMES.join(' ')} · scales: ${scales}`);

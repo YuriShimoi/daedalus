@@ -30,6 +30,7 @@ DAE_CORE(DAE => {
         pan: 0,
         mute: false,
         solo: false,
+        send: 0.5,   // how much of it goes to the room and the echo
         clips: new Array(p.song.bars).fill(0),
       };
       if(kind === 'drum') t.kit = DAE.Instruments.makeKit();
@@ -57,6 +58,9 @@ DAE_CORE(DAE => {
           bars: 16,
           loop: { on: true, from: 0, to: 4 },
           master: 0.8,
+          swing: 0,
+          human: 0,
+          fx: DAE.Fx.normalize(),
         },
         tracks: [],
         patterns: [],
@@ -111,6 +115,9 @@ DAE_CORE(DAE => {
           bars: Math.min(128, Math.max(1, num(s.bars, 16))),
           loop: { on: bool(s.loop?.on, true), from: num(s.loop?.from, 0), to: num(s.loop?.to, 4) },
           master: num(s.master, 0.8),
+          swing: Math.min(1, Math.max(0, num(s.swing, 0))),
+          human: Math.min(1, Math.max(0, num(s.human, 0))),
+          fx: DAE.Fx.normalize(s.fx),
         },
         tracks: [],
         patterns: [],
@@ -138,6 +145,7 @@ DAE_CORE(DAE => {
           pan: num(t.pan, 0),
           mute: bool(t.mute),
           solo: bool(t.solo),
+          send: Math.min(1, Math.max(0, num(t.send, 0.5))),
           clips,
         };
         if(kind === 'drum') tr.kit = DAE.Instruments.normalizeKit(t.kit);

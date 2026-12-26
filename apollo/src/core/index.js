@@ -5,7 +5,8 @@ const path = require('path');
 require('../../../shared/core.js');
 require('../../../shared/rng.js');
 require('../../../shared/toon.js');
-for(const f of ['theory', 'keymap', 'instruments', 'samples', 'synth', 'wav', 'sfxr', 'project', 'sequencer']) require(`./${f}.js`);
+const CORE = ['theory', 'keymap', 'instruments', 'samples', 'synth', 'voices', 'fx', 'wav', 'sfxr', 'project', 'sequencer'];
+for(const f of CORE) require(`./${f}.js`);
 
 const packs = path.join(__dirname, '..', '..', 'vendor', 'sounds');
 if(fs.existsSync(packs)) {

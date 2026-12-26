@@ -20,9 +20,10 @@ Apollo is the music and sound effects tool in Daedalus. Open `apollo/index.html`
 - **Channel rack** (drum tracks): click toggles a step, shift-click places an accent, drag paints. Click a row name to hear it.
 - **Patterns:** the numbered buttons pick one; + makes a new one. The length picker sets 1-8 bars (the piano roll gets one screen width per bar and scrolls sideways) and the trash button deletes the pattern and its clips. Full adds duplicate, transpose and clear.
 - **Instrument panel:**
-  - Engines: chip, pluck (Karplus-Strong guitars, bass, harp), fm keys, organ, sample (FluidR3 piano, guitar, e-piano).
+  - Engines: chip, pluck (Karplus-Strong guitars, bass, harp), fm keys, organ, sample (FluidR3 piano, guitar, e-piano), mallet (marimba, vibes, music box, bells, glass...), bow (violin, cello, strings), wind (flute, ocarina, clarinet, oboe, accordion...), brass, choir (vowels), synth (filter, unison, sub, drive), air (weather, rooms and machines: hold one long note).
   - Presets per engine. Full adds the envelope, tone sliders, pan, track volume, and preset Load / Save `.toon`.
-  - Drum tracks: synth 808 kit or the sampled VCSL kit, volume per row (Full: tune and decay).
+  - Drum tracks: nine synth kits (808, hand, brush, orchestra, taiko, metal, dust, glitch, body) or the sampled VCSL kit, volume per row (Full: tune and decay).
+- **Room and tape** (Full, whole song): room, echo, low-pass, low cut, tape waver, drive, crush, swing and human timing. "To room" sets how much of a track goes to the room and the echo. With every knob at rest the song sounds as before.
 
 ## SFX maker
 - **Generate:** each button makes a new seeded sound (pickup, laser, explosion, powerup, hit, jump, blip, click, synth, tone, footstep, random; Full adds menu, error, zap, teleport, thud).
@@ -70,13 +71,14 @@ apollo convert song.toon --to json -o song.json
 **Edit ops**
 | op | example |
 |---|---|
-| song | `song bpm=128 key=D scale=major bars=16 loop=1-4` (loop also `on` / `off`), `master=0.8` |
+| song | `song bpm=128 key=D scale=major bars=16 loop=1-4` (loop also `on` / `off`), `master=0.8`, `swing=0.3 human=0.4` |
+| fx | `fx room=0.4 size=0.6 damp=0.5 echo=0.2 echoSteps=3 echoBack=0.4 tone=0.9 low=0 wow=0.3 drive=0 crush=0` |
 | mode / level | `mode sfx`, `level music full` |
 | track | `track add drum`, `track add melodic name=Keys engine=fm preset=e-piano`, `track set Keys vol=0.6 pan=-0.3 volume=0.7 a=0.01 lpf=0.5`, `track set Lead wave=saw`, `track remove Keys`, `track up Keys` |
 | pattern | `pattern add Keys bars=4`, `pattern set Keys:2 bars=8`, `pattern dup 5`, `pattern clear Keys:1`, `pattern remove 5`, `pattern transpose Keys:1 -12` |
 | notes | `notes add Keys:1 C4:0:4 Eb4:4:2:0.6 G4:8:8` (note:step:length:velocity:cents), `notes set Drums:1 kick:0-15/4 snare:4,12:1 hat-closed:0-15/2:0.5`, `notes remove Drums:1 kick:4` |
 | clip | `clip Keys 1-8 :2` (`:n` = the track's pattern n; a 2-bar pattern lands on bars 1, 3, 5, 7), `clip Drums 5 0` clears |
-| kit | `kit set Drums mode=sample`, `kit row Drums snare vol=0.6 tune=0.4 decay=0.3` |
+| kit | `kit set Drums mode=sample`, `kit set Drums style=brush`, `kit row Drums snare vol=0.6 tune=0.4 decay=0.3` |
 | keys | `keys template "One row" root=C3`, `keys set name=mine root=C4`, `keys bind C3 q`, `keys tune 4 cents=-14` (or `hz=`), `keys equal`, `keys just C` |
 | sfx | `sfx add laser seed=3`, `sfx set laser_01 wave=saw freq_ramp=-0.4 lock=base_freq,wave`, `sfx generate laser_01` (keeps locks), `sfx mutate laser_01 amount=0.1`, `sfx variants laser_01 n=6` (makes a set), `sfx paste apollo-sfx:...`, `sfx remove laser_01` |
 | mix / set | `mix add pew layers=laser_01@0:100,boom_01@120:70` (sound@delay ms:volume %), `mix layer pew 2 sfx=hit_01 delay=40`, `set add shots items=laser_01,pew` |

@@ -412,6 +412,8 @@ DAE_CORE(DAE => {
     static Env = Env;
     static Noise = Noise;
     static Lowpass = Lowpass;
+    static parts = { Env, Noise, Lowpass, Bandpass, Voice };   // for the voices of other files
+    static engines = {};                                       // engine name -> Voice class
 
     /** Nearest zone of a melodic pack, or undefined. */
     static zone(pack, midi) {
@@ -448,9 +450,13 @@ DAE_CORE(DAE => {
             gate: Infinity,
           });
         }
+        const hit = Synth.kits?.[kit.style]?.[row.name];
+        if(hit) return new Synth.HitVoice({ ...o, row, hit });
         return new DrumVoice({ ...o, row });
       }
       const inst = o.inst;
+      const Extra = Synth.engines[inst.engine];
+      if(Extra) return new Extra(o);
       switch(inst.engine) {
         case 'pluck': return new PluckVoice(o);
         case 'fm': return new FmVoice(o);

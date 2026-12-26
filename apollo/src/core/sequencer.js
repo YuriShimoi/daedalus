@@ -19,6 +19,10 @@ DAE_CORE(DAE => {
       this.live = new Map();  // live note id -> voice
       this.lastHz = [];       // per track, for glide
       this.gains = [];
+      this.fx = new DAE.Fx(sr);
+      this.fxLoop = 0;        // samples of the loop when it is rendered to a file
+      this.sendL = new Float32Array(0);
+      this.sendR = new Float32Array(0);
     }
 
     //#region [ Song ]
@@ -38,6 +42,14 @@ DAE_CORE(DAE => {
       const spb = s.beatsPerBar * s.stepsPerBeat;
       const byId = new Map(p.patterns.map(x => [x.id, x]));
       const events = [];
+      const rng = new DAE.Synth.Noise(20011);
+      const late = (s.swing ?? 0) * stepLen * 0.66;    // off-beat steps come later
+      const loose = (s.human ?? 0) * sr * 0.018;
+      const shift = step => {
+        const swing = step % 2 === 1 ? late : 0;
+        return loose > 0 ? swing + (rng.next() * 0.5 + 0.5) * loose : swing;
+      };
+      const touch = vel => (loose > 0 ? vel * (1 + rng.next() * 0.16 * s.human) : vel);
       p.tracks.forEach((t, ti) => {
         t.clips.forEach((pid, bar) => {
           const pat = pid && byId.get(pid);
@@ -47,11 +59,11 @@ DAE_CORE(DAE => {
             if(n.step >= steps) continue;
             const len = Math.min(n.len, steps - n.step);
             events.push({
-              t: Math.round((bar * spb + n.step) * stepLen),
+              t: Math.round((bar * spb + n.step) * stepLen + shift(n.step)),
               dur: Math.max(1, Math.round(len * stepLen - 1)),
               ti,
               pitch: n.pitch,
-              vel: n.vel,
+              vel: touch(n.vel),
               cents: n.cents ?? 0,
             });
           }
@@ -90,8 +102,9 @@ DAE_CORE(DAE => {
         const on = solo ? t.solo : !t.mute;
         const a = (Math.max(-1, Math.min(1, t.pan)) + 1) * Math.PI / 4;
         const g = on ? t.vol * m : 0;
-        return [g * Math.cos(a), g * Math.sin(a)];   // -3 dB at center
+        return [g * Math.cos(a), g * Math.sin(a), t.send ?? 0.5];   // -3 dB at center
       });
+      this.fx.set(this.p.song.fx ?? DAE.Fx.DEFAULTS, this.stepLen, this.fxLoop);
     }
 
     get loopRange() {
@@ -197,9 +210,19 @@ DAE_CORE(DAE => {
 
     #render(L, R, from, to) {
       const g = this.gains;
+      const hasFx = this.fx.isOn;
+      if(hasFx && this.sendL.length < to) {
+        this.sendL = new Float32Array(to);
+        this.sendR = new Float32Array(to);
+      }
+      const { sendL, sendR } = this;
+      if(hasFx) {
+        sendL.fill(0, from, to);
+        sendR.fill(0, from, to);
+      }
       for(let k = this.voices.length - 1; k >= 0; k--) {
         const v = this.voices[k];
-        const [gl, gr] = g[v.ti] ?? [0, 0];
+        const [gl, gr, send] = g[v.ti] ?? [0, 0, 0];
         for(let i = from; i < to; i++) {
           if(v.wait > 0) {
             v.wait--;
@@ -208,10 +231,15 @@ DAE_CORE(DAE => {
           const s = v.next();
           L[i] += s * gl;
           R[i] += s * gr;
+          if(hasFx) {
+            sendL[i] += s * gl * send;
+            sendR[i] += s * gr * send;
+          }
           if(v.done) break;
         }
         if(v.done) this.voices.splice(k, 1);
       }
+      if(hasFx) this.fx.process(L, R, sendL, sendR, from, to);
       for(let i = from; i < to; i++) {
         const a = Math.max(Math.abs(L[i]), Math.abs(R[i]));
         if(a > this.peak) this.peak = a;
@@ -269,11 +297,15 @@ DAE_CORE(DAE => {
      * (seamless loop); otherwise the tail (up to `tail` seconds, trimmed at silence) is appended.
      */
     static render(p, packs, options = {}) {
-      const { sr = 44100, from = 0, to = p.song.bars, loop = false, tail = 4 } = options;
+      const { sr = 44100, from = 0, to = p.song.bars, loop = false } = options;
+      const hasRoom = (p.song.fx?.room ?? 0) > 0 || (p.song.fx?.echo ?? 0) > 0;
+      const { tail = hasRoom ? 9 : 4 } = options;
       const e = new Engine(sr);
       e.setPacks(packs);
       const q = structuredCloneSafe(p);
       q.song.loop = { on: false, from: 0, to: 0 };
+      e.p = q;
+      if(loop) e.fxLoop = Math.round((to - from) * e.barLen);
       e.setProject(q);
       const start = Math.round(from * e.barLen);
       const end = Math.round(to * e.barLen);
@@ -300,7 +332,7 @@ DAE_CORE(DAE => {
           if(Math.abs(bl[k]) > 1e-4 || Math.abs(br[k]) > 1e-4) lastLoud = i + k + 1;
         }
         i += n;
-        if(i >= len && !e.voices.length) break;
+        if(i >= len && !e.voices.length && e.fx.isQuiet) break;
       }
       const total = Math.max(len, lastLoud);
       if(!loop) return { L: L.slice(0, total), R: R.slice(0, total), sr, clipped: e.clipped };

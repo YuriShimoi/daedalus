@@ -6,8 +6,18 @@ class Inspector {
     fm: '2-operator FM, own synth core',
     organ: 'Drawbar organ (additive), own synth core',
     sample: 'Sample pack',
+    mallet: 'Struck bars, bells and glass (modal), own synth core',
+    bow: 'Bowed strings with a wooden body, own synth core',
+    wind: 'Pipes and reeds with breath, own synth core',
+    brass: 'Brass: louder is brighter, own synth core',
+    choir: 'Voices through vowel filters, own synth core',
+    synth: 'Filter synth with unison, own synth core',
+    air: 'Weather, rooms and machines: hold one long note, own synth core',
   };
-  static NAMES = { chip: 'chip', pluck: 'pluck', fm: 'fm keys', organ: 'organ', sample: 'sample' };
+  static NAMES = {
+    chip: 'chip', pluck: 'pluck', fm: 'fm keys', organ: 'organ', sample: 'sample', mallet: 'mallet',
+    bow: 'bow', wind: 'wind', brass: 'brass', choir: 'choir', synth: 'synth', air: 'air',
+  };
 
   static render() {
     const t = App.track;
@@ -16,7 +26,7 @@ class Inspector {
       $i.innerHTML = '';
       return;
     }
-    $i.innerHTML = t.kind === 'drum' ? Inspector.#kit(t) : Inspector.#inst(t);
+    $i.innerHTML = (t.kind === 'drum' ? Inspector.#kit(t) : Inspector.#inst(t)) + Inspector.#space();
     UI.wire($i);
     Inspector.#bind($i, t);
   }
@@ -42,6 +52,57 @@ class Inspector {
       kind: 'mix',
       fmt: Inspector.#panText,
     }, 'adv');
+  }
+
+  /** How much of a track goes to the room and the echo. */
+  static #sendField(t) {
+    const send = { get: () => t.send, set: v => { t.send = v; }, kind: 'mix' };
+    return UI.field('to room', send, 'adv');
+  }
+
+  /** Room, echo and tape of the whole song. */
+  static #space() {
+    const { song } = App.p;
+    const knob = (key, label, more = {}) => UI.field(label, {
+      get: () => song.fx[key],
+      set: v => {
+        song.fx[key] = v;
+      },
+      kind: 'mix',
+      ...more,
+    });
+    const feel = (key, label) => UI.field(label, {
+      get: () => song[key],
+      set: v => {
+        song[key] = v;
+      },
+    });
+    const steps = { min: 1, max: 16, step: 1, fmt: x => x + ' st' };
+    return `<div class="adv"><div class="section mt">Room and tape · whole song</div>
+      ${knob('room', 'room')}${knob('size', 'room size')}${knob('damp', 'soft walls')}
+      ${knob('echo', 'echo')}${knob('echoSteps', 'echo time', steps)}${knob('echoBack', 'repeats')}
+      ${knob('tone', 'low-pass')}${knob('low', 'low cut')}${knob('wow', 'tape waver')}
+      ${knob('drive', 'drive')}${knob('crush', 'crush')}
+      ${feel('swing', 'swing')}${feel('human', 'human')}</div>`;
+  }
+
+  /** Choices and knobs of an engine that is described by data (Instruments.CHOICES and KNOBS). */
+  static #knobs(i) {
+    const choices = Object.entries(DAE.Instruments.CHOICES[i.engine] ?? {}).map(([field, options]) => {
+      const buttons = options.map(option => {
+        const isOn = option === i[field] ? 'on' : '';
+        return `<button data-choice="${field}" data-value="${option}" class="${isOn}">${option}</button>`;
+      }).join('');
+      return `<div class="chips adv">${buttons}</div>`;
+    }).join('');
+    const knobs = DAE.Instruments.KNOBS[i.engine].map(([key, label, min = 0, max = 1, step = 0.01]) => {
+      const set = v => {
+        i[key] = v;
+      };
+      const fmt = step === 1 || max > 1 || min < 0 ? x => Number(x.toFixed(2)) : undefined;
+      return UI.field(label, { get: () => i[key], set, min, max, step, ...(fmt ? { fmt } : {}) });
+    }).join('');
+    return `${choices}<div class="adv">${knobs}</div>`;
   }
 
   static #inst(t) {
@@ -159,6 +220,8 @@ class Inspector {
           <div class="adv">${f('low-pass', { get: () => i.lpf, set: set('lpf') })}</div>`;
         break;
       }
+      default:
+        tone = Inspector.#knobs(i);
     }
     const presets = Object.keys(DAE.Instruments.PRESETS[i.engine] ?? {});
     const engineButtons = DAE.Instruments.ENGINES.map(e => {
@@ -178,6 +241,7 @@ class Inspector {
       <div class="section mt">Tone</div>
       ${f('volume', { get: () => i.vol, set: set('vol') })}
       ${Inspector.#panField(t)}
+      ${Inspector.#sendField(t)}
       ${f('track vol', { get: () => t.vol, set: v => { t.vol = v; }, kind: 'mix' }, 'adv')}
       ${tone}${env}`;
   }
@@ -191,6 +255,10 @@ class Inspector {
     const sampleOff = hasPack ? '' : 'disabled';
     const credit = UI.esc(DAE.Samples.packs[k.pack]?.credit ?? '');
     const source = k.mode === 'sample' ? credit + ' · CC0' : 'Synth drum voices, own core';
+    const styleButtons = DAE.Instruments.KIT_STYLES.map(style => {
+      const isOn = k.mode === 'synth' && style === k.style ? 'on' : '';
+      return `<button data-style="${style}" class="${isOn}">${style}</button>`;
+    }).join('');
     const tuneText = x => {
       const s = Math.round((x - 0.5) * 24);
       return (s > 0 ? '+' : '') + s + 'st';
@@ -201,11 +269,13 @@ class Inspector {
         ${f('decay', { get: () => r.decay, set: v => { r.decay = v; } }, 'adv')}`).join('');
     return `<div class="section">Drum kit · ${UI.esc(t.name)}</div>
       <div class="waves" style="grid-template-columns:1fr 1fr">
-        <button data-kit="synth" class="${synthOn}">synth 808</button>
+        <button data-kit="synth" class="${synthOn}">synth</button>
         <button data-kit="sample" class="${sampleOn}" ${sampleOff}>sampled kit</button></div>
+      <div class="chips">${styleButtons}</div>
       <div class="src">${source}</div>
       ${f('track vol', { get: () => t.vol, set: v => { t.vol = v; }, kind: 'mix' })}
       ${Inspector.#panField(t)}
+      ${Inspector.#sendField(t)}
       ${rows}`;
   }
 
@@ -238,6 +308,18 @@ class Inspector {
     $i.querySelectorAll('[data-wave]').forEach($b => {
       $b.onclick = () => App.change(() => {
         t.inst.wave = $b.dataset.wave;
+      });
+    });
+    $i.querySelectorAll('[data-choice]').forEach($b => {
+      $b.onclick = () => App.change(() => {
+        t.inst[$b.dataset.choice] = $b.dataset.value;
+        delete t.inst.preset;
+      });
+    });
+    $i.querySelectorAll('[data-style]').forEach($b => {
+      $b.onclick = () => App.change(() => {
+        t.kit.mode = 'synth';
+        t.kit.style = $b.dataset.style;
       });
     });
     $i.querySelectorAll('[data-pack]').forEach($b => {

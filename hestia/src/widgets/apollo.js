@@ -2,7 +2,8 @@
 // browser decodes, or for an Apollo .toon: the song is rendered locally (worker, 48 kHz), encoded to
 // Opus in Ogg and cached in the board; an SFX project lists its sounds and mixes to play.
 const APOLLO_CORE_FILES = [
-  'theory', 'keymap', 'instruments', 'samples', 'synth', 'wav', 'sfxr', 'project', 'sequencer',
+  'theory', 'keymap', 'instruments', 'samples', 'synth', 'voices', 'fx', 'wav', 'sfxr',
+  'project', 'sequencer',
 ];
 const APOLLO_CORE = APOLLO_CORE_FILES.map(f => `../apollo/src/core/${f}.js`);
 

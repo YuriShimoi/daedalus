@@ -125,7 +125,9 @@ function keyIndex(p, ref) {
 //#endregion
 
 //#region [ Ops ]
-const SONG_KEYS = ['bpm', 'key', 'scale', 'bars', 'loop', 'master', 'beatsPerBar', 'stepsPerBeat'];
+const SONG_KEYS = [
+  'bpm', 'key', 'scale', 'bars', 'loop', 'master', 'beatsPerBar', 'stepsPerBeat', 'swing', 'human',
+];
 
 const OPS = {
   mode(p, [m]) {
@@ -169,8 +171,20 @@ const OPS = {
         }
       }
       else if(k === 'bpm') s.bpm = Math.min(300, Math.max(20, number(v, 'bpm')));
+      else if(k === 'swing' || k === 'human') s[k] = Math.min(1, Math.max(0, number(v, k)));
       else s[k] = number(v, k);
     }
+  },
+
+  /** Room, echo and tape of the whole song. */
+  fx(p, args) {
+    const { kv } = fields(args);
+    const known = Object.keys(DAE.Fx.DEFAULTS);
+    for(const [k, v] of Object.entries(kv)) {
+      if(!known.includes(k)) throw new Error(`fx: unknown field "${k}" (${known.join(' ')})`);
+      p.song.fx[k] = number(v, k);
+    }
+    p.song.fx = DAE.Fx.normalize(p.song.fx);
   },
 
   track(p, [act, ...args]) {
@@ -311,6 +325,7 @@ const OPS = {
         t.kit.mode = kv.mode;
       }
       if(kv.pack !== undefined) t.kit.pack = String(kv.pack);
+      if(kv.style !== undefined) setStyle(t.kit, kv.style);
     }
     else if(act === 'row') {
       const row = t.kit.rows.find(r => r.name === args[0]) ?? t.kit.rows[Number(args[0])];
@@ -542,6 +557,15 @@ function pitchOrNumber(v) {
   return typeof v === 'number' ? v : pitch(String(v));
 }
 
+function setStyle(kit, value) {
+  const style = String(value);
+  if(!Instruments.KIT_STYLES.includes(style)) {
+    throw new Error(`kit styles: ${Instruments.KIT_STYLES.join(' ')}`);
+  }
+  kit.style = style;
+  kit.mode = 'synth';
+}
+
 /** Applies a melodic track's or drum track's fields; engine / preset rebuild the instrument like the page. */
 function setTrack(t, kv) {
   for(const [k, v] of Object.entries(kv)) {
@@ -549,13 +573,15 @@ function setTrack(t, kv) {
     else if(k === 'color') t.color = String(v);
     else if(k === 'vol') t.vol = Math.max(0, Math.min(1, number(v, 'vol')));
     else if(k === 'pan') t.pan = Math.max(-1, Math.min(1, number(v, 'pan')));
+    else if(k === 'send') t.send = Math.max(0, Math.min(1, number(v, 'send')));
     else if(k === 'mute' || k === 'solo') t[k] = v === true;
     // instrument level ("volume" on the page)
     else if(k === 'volume' && t.inst) t.inst.vol = Math.max(0, Math.min(1, number(v, 'volume')));
     else if(t.kind === 'drum') {
       if(k === 'kit' || k === 'mode') t.kit.mode = v === 'sample' ? 'sample' : 'synth';
+      else if(k === 'style') setStyle(t.kit, v);
       else if(k === 'pack') t.kit.pack = String(v);
-      else throw new Error(`drum track: unknown field "${k}" (name color vol pan mute solo kit pack)`);
+      else throw new Error(`drum track: unknown field "${k}" (name color vol pan send mute solo kit style pack)`);
     }
     else if(k === 'engine' || k === 'preset') {
       const engine = k === 'engine' ? String(v) : t.inst.engine;
@@ -577,9 +603,10 @@ function setTrack(t, kv) {
         const bars = String(v).split(',').map(x => number(x, 'drawbar'));
         t.inst.drawbars = bars.map(x => Math.max(0, Math.min(8, x)));
       }
-      else if(k === 'wave' || k === 'pack') {
-        if(k === 'wave' && !Instruments.CHIP_WAVES.includes(String(v))) {
-          throw new Error(`chip waves: ${Instruments.CHIP_WAVES.join(' ')}`);
+      else if(typeof t.inst[k] === 'string') {
+        const options = Instruments.CHOICES[t.inst.engine]?.[k];
+        if(options && !options.includes(String(v))) {
+          throw new Error(`${t.inst.engine} ${k}: ${options.join(' ')}`);
         }
         t.inst[k] = String(v);
         if(k === 'pack') delete t.inst.preset;
@@ -587,7 +614,7 @@ function setTrack(t, kv) {
       else t.inst[k] = number(v, k);
     }
     else {
-      const common = ['name', 'color', 'vol', 'volume', 'pan', 'mute', 'solo', 'engine', 'preset'];
+      const common = ['name', 'color', 'vol', 'volume', 'pan', 'send', 'mute', 'solo', 'engine', 'preset'];
       const own = Object.keys(t.inst).filter(x => !['engine', 'preset', 'vol'].includes(x));
       throw new Error(`${t.inst.engine} track: unknown field "${k}" (${[...common, ...own].join(' ')})`);
     }
