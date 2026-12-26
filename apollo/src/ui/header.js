@@ -115,9 +115,9 @@ class Header {
 // Start screen: pick a maker, open a file or a recent project.
 class Start {
   static init() {
-    document.querySelectorAll('[data-go]').forEach($b => $b.onclick = () => {
+    document.querySelectorAll('[data-go]').forEach($b => $b.onclick = async () => {
       Audio.resume();
-      if(App.p && App.dirty && !confirm('Discard unsaved changes?')) return;
+      if(!await Files.mayReplace()) return;
       Files.handle = null;
       App.load(DAE.Project.create($b.dataset.go), 'untitled.toon');
     });
@@ -139,8 +139,8 @@ class Start {
       <span class="tag"><i class="mk ${kind}"></i>${kind}</span><span>${ago}</span></button>`;
     }).join('');
     $r.innerHTML = list.length ? entries : '<div class="empty">Saved projects show up here.</div>';
-    $r.querySelectorAll('[data-r]').forEach($b => $b.onclick = () => {
-      if(App.p && App.dirty && !confirm('Discard unsaved changes?')) return;
+    $r.querySelectorAll('[data-r]').forEach($b => $b.onclick = async () => {
+      if(!await Files.mayReplace()) return;
       const r = list[Number($b.dataset.r)];
       Audio.resume();
       Files.handle = null;
@@ -149,7 +149,7 @@ class Start {
         if(r.auto) App.setDirty(true);
       }
       catch(err) {
-        alert(err.message);
+        DAE.Ask.tell(`Can't read ${r.name}`, err.message);
       }
     });
     document.getElementById('start').classList.remove('off');

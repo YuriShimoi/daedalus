@@ -40,7 +40,9 @@ class Keyboard {
     }).join('');
     const octName = DAE.Theory.name(tpl.root + Keyboard.shift);
     const recHint = 'Record what you play into the pattern while the song plays';
-    $c.innerHTML = `<div class="section" style="margin:0">Keyboard</div>
+    const foldIcon = UI.icon('chevron-down').replace('class="ic ', 'class="ic fold-ic ');
+    $c.innerHTML = `<div class="section foldable" id="kb-fold" style="margin:0"
+        title="Show / hide the keyboard">Keyboard${foldIcon}</div>
       <select id="kb-tpl" title="Keyboard template">${options}</select>
       <div class="group adv">
         <button class="learn${Keyboard.learning ? ' on' : ''}" id="kb-learn" title="Click a key, then press a physical key">Learn</button>
@@ -49,11 +51,12 @@ class Keyboard {
         <button id="kb-dup" title="Copy as a new template">${UI.icon('clone')}</button>
       </div>
       <div class="group"><label>Octave</label><button id="kb-down"
-        title="Octave down (${Keyboard.label(tpl.octDown)})">−</button>
+        title="Octave down (${Keyboard.label(tpl.octDown)})">${UI.icon('minus')}</button>
         <b style="font-family:var(--mono);min-width:26px;text-align:center">${octName}</b>
-        <button id="kb-up" title="Octave up (${Keyboard.label(tpl.octUp)})">+</button>
-        <button class="rec mo${App.rec ? ' on' : ''}" id="kb-rec" title="${recHint}">● Rec</button></div>`;
+        <button id="kb-up" title="Octave up (${Keyboard.label(tpl.octUp)})">${UI.icon('plus')}</button>
+        <button class="rec mo${App.rec ? ' on' : ''}" id="kb-rec" title="${recHint}">${UI.icon('circle')} Rec</button></div>`;
     const $ = id => document.getElementById(id);
+    $('kb-fold').onclick = () => Keyboard.fold(!document.body.classList.contains('kbd-off'));
     $('kb-tpl').onchange = e => {
       const name = e.target.value;
       const saved = Files.templates().find(t => t.name === name);
@@ -65,9 +68,9 @@ class Keyboard {
       Keyboard.learning = !Keyboard.learning;
       Keyboard.render();
     };
-    $('kb-save').onclick = () => {
+    $('kb-save').onclick = async () => {
       const suggestion = DAE.Keymap.BUILTIN.includes(tpl.name) ? 'my keys' : tpl.name;
-      const name = prompt('Template name', suggestion);
+      const name = await DAE.Ask.name('Save this keyboard', suggestion);
       if(!name) return;
       App.change(p => {
         p.keyboard.name = name;
@@ -82,8 +85,8 @@ class Keyboard {
         }, 'none');
       }
     };
-    $('kb-dup').onclick = () => {
-      const name = prompt('New template name', tpl.name + ' copy');
+    $('kb-dup').onclick = async () => {
+      const name = await DAE.Ask.name('Copy this keyboard', tpl.name + ' copy', 'Copy');
       if(!name) return;
       App.change(p => {
         p.keyboard.name = name;
@@ -97,6 +100,24 @@ class Keyboard {
       App.rec = !App.rec;
       Keyboard.render();
     };
+  }
+
+  static #FOLD_KEY = 'daedalus.apollo.keyboard-off';
+
+  /** Hides the keyboard down to its title, and remembers it. */
+  static fold(isOff) {
+    document.body.classList.toggle('kbd-off', isOff);
+    try {
+      localStorage.setItem(Keyboard.#FOLD_KEY, isOff ? '1' : '');
+    }
+    catch { /* storage is off: it lasts until the page closes */ }
+  }
+
+  static restoreFold() {
+    try {
+      document.body.classList.toggle('kbd-off', localStorage.getItem(Keyboard.#FOLD_KEY) === '1');
+    }
+    catch { /* storage is off: the keyboard starts open */ }
   }
 
   static octave(d) {

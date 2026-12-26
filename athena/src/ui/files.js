@@ -3,14 +3,23 @@ class Files {
   static handle = null;
   static #types = [{ description: 'Athena map', accept: { 'text/plain': ['.toon'], 'application/json': ['.json'] } }];
 
-  static newMap() {
-    if(App.dirty && !confirm('Discard unsaved changes?')) return;
+  /** False when the user wants to keep the open map. */
+  static mayReplace() {
+    return DAE.Ask.discard({
+      name: App.fileName,
+      isDirty: () => App.dirty,
+      save: () => Files.save(),
+    });
+  }
+
+  static async newMap() {
+    if(!await Files.mayReplace()) return;
     Files.handle = null;
     App.load(App.starter(), 'untitled.toon');
   }
 
   static async open() {
-    if(App.dirty && !confirm('Discard unsaved changes?')) return;
+    if(!await Files.mayReplace()) return;
     const f = await DAE.FileIO.open({ types: Files.#types, accept: '.toon,.json' });
     if(f && Files.#read(f.text, f.name)) Files.handle = f.handle;
   }
@@ -30,7 +39,7 @@ class Files {
       return true;
     }
     catch(err) {
-      alert(`Can't read ${name}:\n${err.message}`);
+      DAE.Ask.tell(`Can't read ${name}`, err.message);
       return false;
     }
   }
@@ -92,8 +101,8 @@ class Files {
       $d.querySelector('#g-seed').value = Files.#newSeed();
     };
     $d.querySelector('#g-cancel').onclick = () => $d.close();
-    $d.querySelector('#g-go').onclick = () => {
-      if(App.dirty && !confirm('Discard unsaved changes?')) return;
+    $d.querySelector('#g-go').onclick = async () => {
+      if(!await Files.mayReplace()) return;
       const params = {};
       for(const [k, , type] of Files.#fields) {
         const $i = $d.querySelector('#g-' + k);
@@ -115,8 +124,8 @@ class Files {
   }
 
   /** A new map with the last settings and a fresh seed, no dialog. */
-  static reroll() {
-    if(App.dirty && !confirm('Discard unsaved changes?')) return;
+  static async reroll() {
+    if(!await Files.mayReplace()) return;
     const $b = document.getElementById('btn-reroll');
     $b.disabled = true;
     document.body.style.cursor = 'progress';
@@ -126,7 +135,7 @@ class Files {
         Files.#generate(Files.#last);
       }
       catch(err) {
-        alert(err.message);
+        DAE.Ask.tell('Could not generate the map', err.message);
       }
       $b.disabled = false;
       document.body.style.cursor = '';

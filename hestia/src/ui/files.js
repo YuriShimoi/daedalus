@@ -73,7 +73,7 @@ class Files {
           App.change(b => made.push(...Board.merge(b, src, moveX, moveY)));
           dx += box.w + 80;
         }
-        catch(err) { alert(`Can't convert ${f.name}:\n${err.message}`); }
+        catch(err) { await DAE.Ask.tell(`Can't convert ${f.name}`, err.message); }
       }
       if(made.length) App.select(made);
       return made;
@@ -92,14 +92,13 @@ class Files {
         const text = isText ? new TextDecoder().decode(bytes) : null;
         const kind = Widgets.kindOf(f.name, mime, text);
         if(kind === 'board') {
-          const question = `Open the board "${f.name}"? Unsaved changes here will be lost.`;
-          if(files.length === 1 && (!App.dirty || confirm(question))) {
+          if(files.length === 1 && await Files.mayReplace()) {
             Files.#loadText(text, f.name, null);
           }
           continue;
         }
         if(!kind) {
-          alert(`${f.name}: ${Files.NOT_WIDGET}`);
+          await DAE.Ask.tell(`Can't add ${f.name}`, `It is ${Files.NOT_WIDGET}`);
           continue;
         }
         App.change(b => {
@@ -123,7 +122,7 @@ class Files {
         });
         dx += 30;
       }
-      catch(err) { alert(`Can't add ${f.name}:\n${err.message}`); }
+      catch(err) { await DAE.Ask.tell(`Can't add ${f.name}`, err.message); }
     }
     if(made.length) App.select(made);
     return made;
@@ -185,7 +184,9 @@ class Files {
     const isText = /\.(toon|json|txt)$/i.test(f.name);
     const text = isText ? new TextDecoder().decode(bytes) : null;
     const kind = Widgets.kindOf(f.name, mime, text);
-    if(!Board.WIDGET_TOOLS.includes(kind)) return alert(`${f.name}: ${Files.NOT_WIDGET}`);
+    if(!Board.WIDGET_TOOLS.includes(kind)) {
+      return DAE.Ask.tell(`Can't use ${f.name}`, `It is ${Files.NOT_WIDGET}`);
+    }
     App.change(b => {
       const a = Board.addAsset(b, {
         name: f.name,
@@ -205,13 +206,22 @@ class Files {
   //#endregion
 
   //#region [ Boards ]
-  static newBoard() {
-    if(App.dirty && !confirm('Start a new board? Unsaved changes will be lost.')) return;
+  /** False when the user wants to keep the open board. */
+  static mayReplace() {
+    return DAE.Ask.discard({
+      name: App.fileName,
+      isDirty: () => App.dirty,
+      save: () => Files.save(),
+    });
+  }
+
+  static async newBoard() {
+    if(!await Files.mayReplace()) return;
     App.load(Board.create());
   }
 
   static async open() {
-    if(App.dirty && !confirm('Open another board? Unsaved changes will be lost.')) return;
+    if(!await Files.mayReplace()) return;
     const f = await DAE.FileIO.open({ types: Files.#types, accept: '.toon,.json,.canvas' });
     if(f) Files.#loadText(f.text, f.name, f.handle);
   }
@@ -234,7 +244,7 @@ class Files {
       App.load(b, boardName, handle);
       Files.remember(name, text);
     }
-    catch(err) { alert(`Can't read ${name}:\n${err.message}`); }
+    catch(err) { DAE.Ask.tell(`Can't read ${name}`, err.message); }
   }
 
   static async save(as = false) {

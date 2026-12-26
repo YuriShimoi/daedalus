@@ -8,6 +8,15 @@
   const KIND_ICON = { line: 'comment', choice: 'reply', jump: 'arrow-turn-up', end: 'circle-stop' };
   const KIND_KEYS = { 1: 'line', 2: 'choice', 3: 'jump', 4: 'end' };
   const INDENT_PX = 18;
+  const KEYS = [
+    'Enter: next node',
+    'Ctrl+Enter: child',
+    'Tab / Shift+Tab: indent',
+    'Alt+Up / Down: move',
+    'Ctrl+1 to 4: line, choice, jump, end',
+    'Ctrl+Del: delete',
+    'Up / Down: rows',
+  ];
 
   class Tree {
     static $tree = document.getElementById('tree');
@@ -60,6 +69,7 @@
         Dom.button('plus', 'Node', 'Add a line at the end of the dialog', () => Tree.addAtEnd()),
         Dom.button('compress', '', 'Fold all', () => Tree.foldAll(true)),
         Dom.button('expand', '', 'Unfold all', () => Tree.foldAll(false)),
+        Dom.help(KEYS.join('\n')),
       );
     }
 
@@ -168,14 +178,13 @@
       const tags = [];
       const tag = (cls, icon, text, tip) => {
         const $t = Dom.el('span', `tag ${cls}`);
-        $t.innerHTML = icon ? Icons.html(icon) : '';
-        $t.append(Dom.el('span', '', text));
-        $t.title = tip;
+        $t.innerHTML = Icons.html(icon);
+        $t.title = `${tip}: ${text}`;
         tags.push($t);
       };
       if(node.cond) tag('cond', 'code-branch', node.cond, 'Shown only when this holds');
       if(node.events) tag('events', 'bolt', node.events, 'Events fired here');
-      if(node.once) tag('once', '', 'once', 'Hidden after it was picked');
+      if(node.once) tag('once', 'eye-slash', 'once', 'Hidden after it was picked');
       return tags;
     }
 

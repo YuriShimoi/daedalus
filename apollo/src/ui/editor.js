@@ -43,6 +43,7 @@ class Editor {
     }).join('');
     const heading = `${UI.esc(t.name)} · pattern ${patNumber} · ${viewName}`;
     const delDisabled = pat ? '' : 'disabled';
+    const help = DAE.Ask.help(drum ? Editor.RACK_HELP : Editor.ROLL_HELP);
     $h.innerHTML = `<div class="section">${heading}</div>
       <div class="pats">${patButtons}</div>
       <button data-act="new" title="New pattern">${UI.icon('plus')}</button>
@@ -50,7 +51,7 @@ class Editor {
       ${transposeButtons}
       <select data-act="bars" title="Pattern length">${barOptions}</select>
       <button class="adv" data-act="clear" title="Remove every note">${UI.icon('eraser')}</button>
-      <button data-act="del" title="Delete pattern" ${delDisabled}>${UI.icon('trash')}</button>`;
+      <button data-act="del" title="Delete pattern" ${delDisabled}>${UI.icon('trash')}</button>${help}`;
     $h.querySelectorAll('[data-pat]').forEach($b => {
       $b.onclick = () => {
         App.sel.pattern = Number($b.dataset.pat);
@@ -71,7 +72,25 @@ class Editor {
     else Editor.#renderRoll($e, t, pat);
   }
 
-  static action(act) {
+  static ROLL_HELP = [
+    'Click: add a note',
+    'Drag: move it',
+    'Drag its right edge: length',
+    'Right-click: delete',
+    'Shift-drag: select',
+    'Ctrl+C / V: copy and paste',
+    'Del: delete the selection',
+    'Arrows up / down: transpose',
+  ];
+  static RACK_HELP = [
+    'Click: toggle a step',
+    'Shift-click: accent',
+    'Drag: paint',
+    'Click a name: listen',
+    'The keyboard plays the rows too (first key = kick)',
+  ];
+
+  static async action(act) {
     const t = App.track;
     const pat = App.pattern;
     if(act === 'new') {
@@ -98,8 +117,9 @@ class Editor {
     else if(act === 'del') {
       const used = App.p.tracks.some(x => x.clips.includes(pat.id));
       const number = App.p.patterns.filter(x => x.track === t.id).indexOf(pat) + 1;
-      const question = `Delete pattern ${number}${used ? ' and its clips' : ''}?`;
-      if((pat.notes.length || used) && !confirm(question)) return;
+      const detail = used ? 'Its clips in the playlist go with it.' : '';
+      const hasContent = pat.notes.length || used;
+      if(hasContent && !await DAE.Ask.confirm(`Delete pattern ${number}?`, detail)) return;
       App.change(p => {
         DAE.Project.removePattern(p, pat.id);
         App.sel.pattern = p.patterns.find(x => x.track === t.id)?.id ?? 0;
@@ -169,13 +189,10 @@ class Editor {
     }
     // each bar takes the full visible width, so longer patterns scroll sideways
     const wide = `style="width:calc(54px + (100% - 54px) * ${pat.bars})"`;
-    const hint = 'Click: add · drag: move · drag the right edge: length · right-click: delete'
-      + ' · shift-drag: select · Ctrl+C / V, Del, arrows ↑↓ transpose';
     $e.innerHTML = `<div class="roll" ${wide}><div class="keys" id="roll-keys">${keys}</div>
         <div class="grid" id="roll-grid">${lanes}${lines}<div id="roll-notes"></div><i
           class="playhead" id="roll-head"></i></div></div>
-      <div class="vel adv" ${wide}><span>velocity</span><div class="bars" id="roll-vel"></div></div>
-      <p class="hint">${hint}</p>`;
+      <div class="vel adv" ${wide}><span>velocity</span><div class="bars" id="roll-vel"></div></div>`;
     Editor.#drawNotes();
     const total = pat.notes.reduce((a, n) => a + n.pitch, 0);
     const avg = pat.notes.length ? total / pat.notes.length : 62;
@@ -424,10 +441,7 @@ class Editor {
       const label = `<span class="lb" data-row="${r}">${row.name}</span>`;
       return label + Array.from({ length: steps }, (_, k) => stepCell(r, k)).join('');
     }).join('');
-    const hint = 'Click: toggle · shift-click: accent · drag: paint · click a name: listen.'
-      + ' The keyboard plays the rows too (first key = kick).';
-    $e.innerHTML = `<div class="steps" id="steps" style="grid-template-columns:${cols}">${html}</div>
-      <p class="hint">${hint}</p>`;
+    $e.innerHTML = `<div class="steps" id="steps" style="grid-template-columns:${cols}">${html}</div>`;
     Editor.#keepScroll($e, pat.id, 0);
     const $s = document.getElementById('steps');
     $s.querySelectorAll('[data-row]').forEach($l => {

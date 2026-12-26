@@ -163,9 +163,9 @@ class Sfx {
     });
   }
 
-  static rename(id) {
+  static async rename(id) {
     const item = [...App.p.sfx, ...App.p.mixes, ...App.p.sets].find(x => x.id === id);
-    const name = item && prompt('Name', item.name);
+    const name = item && await DAE.Ask.name('Name', item.name, 'Rename');
     if(name) {
       App.change(() => {
         item.name = name.replace(/[\/:*?"<>|]+/g, '_').slice(0, 40);
@@ -193,8 +193,9 @@ class Sfx {
             title="Make mutated variants of this sound into a set">${UI.icon('clone')} Variants</button>`
       : '';
     const peak = Number.isFinite(info.peakDb) ? info.peakDb.toFixed(1) : '-∞';
-    const normText = ex.normalize ? ' norm' : '';
-    const size = (info.bytes / 1024).toFixed(1);
+    const clipped = info.clipped
+      ? `<span class="bad">clipped <b>${info.clipped}</b></span>`
+      : '';
     return `<div class="acts">
         <button class="play" id="sx-play" title="Play (Space)">${UI.icon('play')}</button>
         <input class="name" id="sx-name" value="${name}" title="Name (also the WAV file name)">
@@ -203,11 +204,8 @@ class Sfx {
         ${soundButtons}
       </div>
       <canvas class="wave" id="sx-wave" width="1000" height="120" title="Click to play"></canvas>
-      <div class="info adv"><span>length <b>${info.seconds.toFixed(2)} s</b></span><span>samples
-        <b>${info.samples}</b></span><span>size <b>${size} KB</b></span>
-        <span>peak <b>${peak} dB</b></span><span class="${info.clipped ? 'bad' : ''}">clipped
-        <b>${info.clipped}</b></span>
-        <span>export <b>${ex.rate / 1000}k ${ex.bits}-bit${normText}</b></span></div>`;
+      <div class="info adv"><span>length <b>${info.seconds.toFixed(2)} s</b></span>
+        <span>peak <b>${peak} dB</b></span>${clipped}</div>`;
   }
 
   static #paramRow(s, k, label, signed) {
@@ -566,7 +564,7 @@ class Sfx {
         App.toast('Params copied.');
       }
       catch {
-        prompt('Copy this code', text);
+        await DAE.Ask.name('Copy this code', text, 'Done');
       }
     };
     $r.querySelector('#ex-paste').onclick = async () => {
@@ -575,7 +573,9 @@ class Sfx {
         text = await navigator.clipboard.readText();
       }
       catch {}
-      if(!text.startsWith('apollo-sfx:')) text = prompt('Paste an apollo-sfx code') ?? '';
+      if(!text.startsWith('apollo-sfx:')) {
+        text = await DAE.Ask.name('Paste an apollo-sfx code', '', 'Add') ?? '';
+      }
       if(!text.startsWith('apollo-sfx:')) return;
       try {
         const raw = JSON.parse(atob(text.slice(11)));

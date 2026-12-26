@@ -1,5 +1,14 @@
 // Athena page entry: app state, edits with undo/redo, rendering, toolbar and shortcuts.
 class App {
+  static HELP = [
+    'Double-click: new room (on a path: a room in the middle)',
+    'Drag a room: move it',
+    'Right-drag a room: link it, or make a linked room',
+    'Right-click: menu',
+    'Del: delete',
+    'Wheel: zoom',
+    'Drag the map: pan',
+  ];
   static model = null;
   static fileName = 'untitled.toon';
   static dirty = false;
@@ -20,6 +29,7 @@ class App {
     App.#toolbar();
     Graph.init(document.getElementById('graph'));
     Inspector.init();
+    DAE.Fold.watch(document.getElementById('pane'), 'athena');
     Menu.init();
     SolverPanel.init(document.getElementById('dock'));
     App.#phone();
@@ -228,8 +238,6 @@ class App {
         ['reroll', 'dice', '', () => Files.reroll(), 'New map: same settings, new seed']
       ],
       [
-        ['check', 'circle-check', 'Quick check', () => SolverPanel.quickCheck()],
-        ['solve', 'route', 'Solve', () => SolverPanel.solve()],
         ['play', 'person-walking', 'Play', () => Play.toggle()]
       ],
       [
@@ -246,7 +254,6 @@ class App {
         $b.innerHTML = I(icon) + (label ? `<span>${label}</span>` : '');
         $b.title = title ?? label;
         $b.onclick = fn;
-        if(id === 'solve') $b.className = 'primary';
         $bar.append($b);
       }
     });
@@ -256,6 +263,7 @@ class App {
       ['crosshairs', 'Fit', () => Graph.fit()],
       ['sitemap', 'Re-layout', () => App.relayout()]
     ];
+    document.getElementById('hint').innerHTML = DAE.Ask.help(App.HELP);
     const $tools = document.getElementById('canvas-tools');
     for(const [icon, title, fn] of tools) {
       const $b = document.createElement('button');
@@ -269,7 +277,7 @@ class App {
 
   /** Phone layout: panels in the bottom bar, the less used buttons behind the ellipsis. */
   static #phone() {
-    DAE.Mobile.more('#btn-new, #btn-saveas, #btn-reroll, #btn-check, #btn-redo, .file');
+    DAE.Mobile.more('#btn-new, #btn-saveas, #btn-reroll, #btn-redo, .file');
     DAE.Mobile.bar([
       { icon: 'pen', label: 'Edit', target: '#side' },
       { icon: 'route', label: 'Solver', target: '#dock-solver' },

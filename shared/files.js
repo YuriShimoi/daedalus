@@ -69,7 +69,7 @@
         }
       }
       if(as && ask) {
-        name = prompt('File name', name) ?? '';
+        name = await DAE.Ask.name('File name', name);
         if(!name) return undefined;
       }
       FileIO.download(name, data instanceof Blob ? data : new Blob([data], { type: mime }));

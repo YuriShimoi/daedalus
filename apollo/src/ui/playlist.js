@@ -32,8 +32,8 @@ class Playlist {
         <button class="ms m${t.mute ? ' on' : ''}" data-mute="${t.id}" title="Mute">M</button>
         <button class="ms s adv${t.solo ? ' on' : ''}" data-solo="${t.id}" title="Solo">S</button>
         ${volume}
-        <button class="ms adv" data-up="${t.id}" title="Move up" ${upOff}>↑</button>
-        <button class="ms" data-del="${t.id}" title="Delete track" ${delOff}>✕</button>
+        <button class="ms adv" data-up="${t.id}" title="Move up" ${upOff}>${UI.icon('arrow-up')}</button>
+        <button class="ms" data-del="${t.id}" title="Delete track" ${delOff}>${UI.icon('xmark')}</button>
       </div>`;
     }).join('');
     const lanes = p.tracks.map(t => {
@@ -84,9 +84,9 @@ class Playlist {
   static #bind($pl) {
     $pl.querySelectorAll('.strip').forEach($s => {
       $s.onclick = () => Playlist.select(Number($s.dataset.t));
-      $s.querySelector('.nm').ondblclick = () => {
+      $s.querySelector('.nm').ondblclick = async () => {
         const t = App.p.tracks.find(x => x.id === Number($s.dataset.t));
-        const name = prompt('Track name', t.name);
+        const name = await DAE.Ask.name('Track name', t.name, 'Rename');
         if(name) {
           App.change(() => {
             t.name = name.slice(0, 24);
@@ -120,10 +120,11 @@ class Playlist {
         [p.tracks[i - 1], p.tracks[i]] = [p.tracks[i], p.tracks[i - 1]];
       });
     });
-    $pl.querySelectorAll('[data-del]').forEach($b => $b.onclick = e => {
+    $pl.querySelectorAll('[data-del]').forEach($b => $b.onclick = async e => {
       e.stopPropagation();
       const t = tr($b.dataset.del);
-      if(App.p.tracks.length <= 1 || !confirm(`Delete track "${t.name}" and its patterns?`)) return;
+      if(App.p.tracks.length <= 1) return;
+      if(!await DAE.Ask.confirm(`Delete track "${t.name}"?`, 'Its patterns go with it.')) return;
       App.change(p => {
         p.tracks = p.tracks.filter(x => x !== t);
         p.patterns = p.patterns.filter(x => x.track !== t.id);

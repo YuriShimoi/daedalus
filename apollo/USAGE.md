@@ -23,7 +23,7 @@ Apollo is the music and sound effects tool in Daedalus. Open `apollo/index.html`
   - Engines: chip, pluck (Karplus-Strong guitars, bass, harp), fm keys, organ, sample (FluidR3 piano, guitar, e-piano), mallet (marimba, vibes, music box, bells, glass...), bow (violin, cello, strings), wind (flute, ocarina, clarinet, oboe, accordion...), brass, choir (vowels), synth (filter, unison, sub, drive), air (weather, rooms and machines: hold one long note).
   - Presets per engine. Full adds the envelope, tone sliders, pan, track volume, and preset Load / Save `.toon`.
   - Drum tracks: nine synth kits (808, hand, brush, orchestra, taiko, metal, dust, glitch, body) or the sampled VCSL kit, volume per row (Full: tune and decay).
-- **Room and tape** (Full, whole song): room, echo, low-pass, low cut, tape waver, drive, crush, swing and human timing. "To room" sets how much of a track goes to the room and the echo. With every knob at rest the song sounds as before.
+- **Room and tape** (Full, *Song* tab of the right panel): room, echo, low-pass, low cut, tape waver, drive, crush, swing and human timing. "To room" sets how much of a track goes to the room and the echo. With every knob at rest the song sounds as before.
 
 ## SFX maker
 - **Generate:** each button makes a new seeded sound (pickup, laser, explosion, powerup, hit, jump, blip, click, synth, tone, footstep, random; Full adds menu, error, zap, teleport, thud).

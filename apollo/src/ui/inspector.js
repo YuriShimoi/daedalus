@@ -19,6 +19,14 @@ class Inspector {
     bow: 'bow', wind: 'wind', brass: 'brass', choir: 'choir', synth: 'synth', air: 'air',
   };
 
+  static tab = 'track';   // 'track' or 'song' (Full only)
+
+  /** The selected track, or what the whole song goes through. */
+  static #tabs(isSong) {
+    return `<div class="tabs adv"><button data-tab="track" class="${isSong ? '' : 'on'}">Track</button><button
+      data-tab="song" class="${isSong ? 'on' : ''}">Song</button></div>`;
+  }
+
   static render() {
     const t = App.track;
     const $i = document.getElementById('inspector');
@@ -26,7 +34,17 @@ class Inspector {
       $i.innerHTML = '';
       return;
     }
-    $i.innerHTML = (t.kind === 'drum' ? Inspector.#kit(t) : Inspector.#inst(t)) + Inspector.#space();
+    const isSong = Inspector.tab === 'song' && App.level === 'full';
+    let body = '';
+    if(isSong) body = Inspector.#space();
+    else body = t.kind === 'drum' ? Inspector.#kit(t) : Inspector.#inst(t);
+    $i.innerHTML = Inspector.#tabs(isSong) + body;
+    $i.querySelectorAll('[data-tab]').forEach($b => {
+      $b.onclick = () => {
+        Inspector.tab = $b.dataset.tab;
+        Inspector.render();
+      };
+    });
     UI.wire($i);
     Inspector.#bind($i, t);
   }
@@ -78,12 +96,15 @@ class Inspector {
       },
     });
     const steps = { min: 1, max: 16, step: 1, fmt: x => x + ' st' };
-    return `<div class="adv"><div class="section mt">Room and tape · whole song</div>
+    return `<div class="section mt">Room</div>
       ${knob('room', 'room')}${knob('size', 'room size')}${knob('damp', 'soft walls')}
+      <div class="section mt">Echo</div>
       ${knob('echo', 'echo')}${knob('echoSteps', 'echo time', steps)}${knob('echoBack', 'repeats')}
+      <div class="section mt">Tape</div>
       ${knob('tone', 'low-pass')}${knob('low', 'low cut')}${knob('wow', 'tape waver')}
       ${knob('drive', 'drive')}${knob('crush', 'crush')}
-      ${feel('swing', 'swing')}${feel('human', 'human')}</div>`;
+      <div class="section mt">Timing</div>
+      ${feel('swing', 'swing')}${feel('human', 'human')}`;
   }
 
   /** Choices and knobs of an engine that is described by data (Instruments.CHOICES and KNOBS). */

@@ -91,12 +91,13 @@
       };
     }
 
-    static deleteDialog(dialog) {
+    static async deleteDialog(dialog) {
       if(App.doc.dialogs.length < 2) {
         Dom.toast('A file keeps at least one dialog', true);
         return;
       }
-      if(!confirm(`Delete the dialog "${dialog.title}" and its nodes?`)) return;
+      const question = `Delete the dialog "${dialog.title}"?`;
+      if(!await DAE.Ask.confirm(question, 'Its nodes go with it.')) return;
       App.edit(doc => {
         doc.dialogs = doc.dialogs.filter(d => d !== dialog);
       });

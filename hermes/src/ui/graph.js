@@ -12,6 +12,7 @@
     static layout = null;
     static drag = null;
     static auto = true;
+    static READABLE = 0.8;   // zoom under which the texts are too small to read
 
     static init() {
       const $svg = Graph.$svg;
@@ -31,7 +32,7 @@
         },
       });
       new ResizeObserver(() => {
-        if(Graph.auto) Graph.fit();
+        if(Graph.auto) Graph.show();
       }).observe($svg);
       const $tools = document.getElementById('graph-tools');
       $tools.append(
@@ -65,7 +66,7 @@
       }
       Graph.layout = DialogLayout.graph(App.doc);
       Graph.render();
-      if(Graph.auto) Graph.fit();
+      if(Graph.auto) Graph.show();
     }
 
     //#region [ Drawing ]
@@ -205,6 +206,17 @@
 
     static rect() {
       return Graph.$svg.getBoundingClientRect();
+    }
+
+    /** First view of a file: everything when it is readable, else the selected node up close. */
+    static show() {
+      Graph.fit();
+      if(Graph.view.zoom >= Graph.READABLE) return;
+      const box = Graph.layout?.nodes.find(n => n.id === App.selected) ?? Graph.layout?.nodes[0];
+      if(!box) return;
+      Graph.view.zoom = 1;
+      View.center(Graph.view, Graph.rect(), box.x + box.w / 2, box.y + box.h / 2);
+      Graph.place();
     }
 
     static fit() {

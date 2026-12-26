@@ -15,6 +15,7 @@ DAE.Mobile.bar([
 ]);
 Start.init();
 Keyboard.init();
+Keyboard.restoreFold();
 
 Audio.onStatus = st => {
   const was = App.status.playing;
@@ -26,6 +27,8 @@ Audio.onStatus = st => {
     Editor.tick(st);
   }
 };
+
+DAE.Fold.watch(document.getElementById('inspector'), 'apollo');
 
 // shared/ui.js: sliders fill up to their thumb
 DAE.UI.ranges();
@@ -119,7 +122,7 @@ Files.init().then(() => {
       opened = true;
     }
     catch(err) {
-      alert(`Can't read ${handed.name}:\n${err.message}`);
+      DAE.Ask.tell(`Can't read ${handed.name}`, err.message);
     }
   }
   if(!opened) Start.show();

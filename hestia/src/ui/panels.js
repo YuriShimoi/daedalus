@@ -45,9 +45,9 @@ class Panels {
       if($b) Tools.set($b.dataset.tool);
     };
     // zoom box
-    document.getElementById('zoom').innerHTML = '<button data-z="out" title="Zoom out">−</button>'
+    document.getElementById('zoom').innerHTML = `<button data-z="out" title="Zoom out">${I('minus')}</button>`
       + '<button data-z="reset" id="zoom-label" title="Reset to 100%">100%</button>'
-      + '<button data-z="in" title="Zoom in">+</button>'
+      + `<button data-z="in" title="Zoom in">${I('plus')}</button>`
       + `<button data-z="fit" title="Zoom to fit (Shift+1)">${I('expand')}</button>`;
     document.getElementById('zoom').onclick = e => {
       const z = e.target.closest('[data-z]')?.dataset.z;
@@ -142,7 +142,7 @@ class Panels {
       if(shapes.length || App.tool === 'shape') {
         const f = shapes[0]?.fill ?? App.style.fill;
         const fills = ['none', 'tint', 'solid'].map(v => {
-          return `<button class="${f === v ? 'on' : ''}" data-fill="${v}">${v}</button>`;
+          return `<button class="${f === v ? 'on' : ''}" data-fill="${v}" title="${v}">${Panels.#glyph(v)}</button>`;
         });
         out.push('<span class="lbl">Fill</span>', ...fills);
       }
@@ -157,7 +157,7 @@ class Panels {
           { value: 4, label: 'bold' },
         ];
         const buttons = widths.map(({ value, label }) => {
-          return `<button class="${near === value ? 'on' : ''}" data-width="${value}">${label}</button>`;
+          return `<button class="${near === value ? 'on' : ''}" data-width="${value}" title="${label}">${Panels.#glyph(label)}</button>`;
         });
         out.push('<span class="lbl">Width</span>', ...buttons);
       }
@@ -184,11 +184,11 @@ class Panels {
             { key: 'vcenter', title: 'Middle' },
           ];
           out.push(...aligns.map(({ key, title }) => {
-            return `<button data-align="${key}" title="${title}">${title}</button>`;
+            return `<button data-align="${key}" title="Align: ${title.toLowerCase()}">${Panels.#glyph(key)}</button>`;
           }));
         }
-        out.push('<button data-act="front" title="Bring to front (Ctrl+])">Front</button>'
-          + '<button data-act="back" title="Send to back (Ctrl+[)">Back</button>');
+        out.push('<button data-act="front" title="Bring to front (Ctrl+])">' + Panels.#glyph('front') + '</button>'
+          + '<button data-act="back" title="Send to back (Ctrl+[)">' + Panels.#glyph('back') + '</button>');
         out.push(`<button data-act="dup" title="Duplicate (Ctrl+D)">${I('clone')}</button>`
           + `<button data-act="lock" title="Lock">${I('lock')}</button>`
           + `<button data-act="delete" title="Delete (Del)">${I('trash')}</button>`);
@@ -198,23 +198,60 @@ class Panels {
       out.push('<span class="hint">Locked</span>'
         + `<button data-act="unlock">${DAE.Icons.html('lock-open')} Unlock</button>`);
     }
-    else out.push(`<span class="hint">${Panels.#hint()}</span>`);
+    else out.push(Panels.#hint());
     $c.innerHTML = out.join('');
     $c.onclick = Panels.#ctxClick;
   }
 
+  static SELECT_HELP = [
+    'Click: select',
+    'Drag: move (snaps; hold Alt to move freely)',
+    'Drag the board: box-select',
+    'Double-click: text',
+    'Wheel: pan',
+    'Ctrl+wheel: zoom',
+    'Drag the side dot of a selected item: link it',
+  ];
+
   static #hint() {
+    if(App.tool === 'select') return DAE.Ask.help(Panels.SELECT_HELP);
     const h = {
-      select: 'Click to select · drag to move (snaps; hold Alt to move freely)'
-        + ' · drag the board to box-select · double-click: text · wheel: pan · Ctrl+wheel: zoom'
-        + ' · drag a selected item\'s side dot to link it',
       hand: 'Drag to pan',
       note: 'Click to place a Markdown note',
       image: 'Click to place an image (or paste / drop one)',
-      widget: 'Click to place a widget: an Athena map, an Apollo .toon or audio file,'
-        + ' a Hephaestus recipe or a Hermes dialog',
+      widget: 'Click to place a widget',
     };
-    return h[App.tool] ?? '';
+    const help = App.tool === 'widget' ? DAE.Ask.help([
+      'A widget can be an Athena map, an Apollo .toon or audio file,',
+      'a Hephaestus recipe or a Hermes dialog.',
+    ]) : '';
+    return `<span class="hint">${h[App.tool] ?? ''}</span>${help}`;
+  }
+
+  // 24 px pictures of the style bar's choices
+  static GLYPHS = {
+    thin: '<rect x="3" y="11" width="18" height="2"/>',
+    medium: '<rect x="3" y="10" width="18" height="4"/>',
+    bold: '<rect x="3" y="8" width="18" height="8"/>',
+    none: '<path fill-rule="evenodd" d="M4 4h16v16H4zM6 6v12h12V6z"/>',
+    tint: '<path fill-rule="evenodd" d="M4 4h16v16H4zM6 6v12h12V6z"/>'
+      + '<rect x="6" y="6" width="12" height="12" opacity=".4"/>',
+    solid: '<rect x="4" y="4" width="16" height="16"/>',
+    front: '<rect x="2" y="2" width="13" height="13"/>'
+      + '<path fill-rule="evenodd" opacity=".5" d="M17 9h5v13H9v-5h2v3h9v-9h-3z"/>',
+    back: '<rect x="9" y="9" width="13" height="13" opacity=".5"/><path d="M2 2h13v5H7v8H2z"/>',
+    left: '<rect x="2" y="2" width="2" height="20"/><rect x="6" y="5" width="15" height="5"/>'
+      + '<rect x="6" y="14" width="9" height="5"/>',
+    hcenter: '<rect x="11" y="2" width="2" height="20"/><rect x="4" y="5" width="16" height="5"/>'
+      + '<rect x="7" y="14" width="10" height="5"/>',
+    top: '<rect x="2" y="2" width="20" height="2"/><rect x="5" y="6" width="5" height="15"/>'
+      + '<rect x="14" y="6" width="5" height="9"/>',
+    vcenter: '<rect x="2" y="11" width="20" height="2"/><rect x="5" y="4" width="5" height="16"/>'
+      + '<rect x="14" y="7" width="5" height="10"/>',
+  };
+
+  static #glyph(name) {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">${Panels.GLYPHS[name]}</svg>`;
   }
 
   /** Small outline picture of a box shape (for the picker). */

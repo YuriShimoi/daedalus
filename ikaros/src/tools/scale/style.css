@@ -14,19 +14,18 @@
 .sc-die svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--line); }
 .sc-die b { position: relative; font: 700 13px var(--mono); color: var(--text); }
 .sc-qd .sc-die svg { fill: #2E2F3A; stroke: var(--accent); stroke-width: 1.5; }
-.sc-qd .sc-die b { font-size: 11px; color: var(--accent); }
+.sc-qd .sc-die b { font-size: 12px; color: var(--accent); }
 .sc-die.max svg { fill: rgba(80, 250, 123, .25); } .sc-die.max b { color: var(--good); }
 .sc-die.min svg { fill: rgba(255, 85, 85, .22); } .sc-die.min b { color: var(--bad); }
 .sc-die.drop { opacity: .35; } .sc-die.drop b { text-decoration: line-through; }
 .sc-die.boom svg { stroke: var(--yellow); stroke-width: 2; }
-.sc-was { font: 10px var(--mono); color: var(--muted); align-self: end; }
+.sc-was { font: 12px var(--mono); color: var(--muted); align-self: end; }
 .sc-set { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .sc-chips .chip { padding: 1px 2px 1px 8px; font-family: var(--mono); }
 .sc-chips .chip button { padding: 0 3px; }
 .sc-add { width: 60px; padding: 3px 6px; background: var(--raised); }
-.sc-help { font-size: 12px; margin: 0; line-height: 1.6; }
-.sc-help code, .sc-sv code, .sc-h code { font: 11.5px var(--mono); color: var(--accent); }
+.sc-sv code, .sc-h code { font: 12px var(--mono); color: var(--accent); }
 .sc-result { margin: 22px 0 6px; max-width: 860px; }
 .sc-result .empty { padding: 30px; }
 .sc-total { display: flex; align-items: baseline; gap: 16px; }
@@ -42,7 +41,7 @@
 .sc-stats b { color: var(--text); font-family: var(--mono); }
 .sc-x { width: 70px; padding: 2px 6px; background: var(--raised); }
 .sc-chart { width: 100%; height: 150px; display: block; }
-.sc-chart .t { font: 11px var(--mono); fill: var(--muted); }
+.sc-chart .t { font: 12px var(--mono); fill: var(--muted); }
 .sc-side { min-height: 0; display: grid; grid-template-rows: auto auto auto 1fr; }
 .sc-side .bar input { width: 90px; padding: 3px 6px; background: var(--base); }
 .sc-saved { padding: 0 8px 6px; display: grid; gap: 2px; }
@@ -57,8 +56,8 @@
 .sc-h.pin { box-shadow: inset 2px 0 var(--accent); }
 .sc-h > b { font: 700 18px var(--mono); text-align: right; }
 .sc-h div { display: grid; min-width: 0; }
-.sc-h div span { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sc-h em { font-style: normal; font-size: 11px; color: var(--muted); }
+.sc-h div span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-h em { font-style: normal; font-size: 12px; color: var(--muted); }
 .sc-ha { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; background: #262626; border-radius: var(--r-sm); }
 .sc-h:hover .sc-ha { display: flex; }
 .sc-ha button { padding: 2px 5px; }
@@ -69,5 +68,5 @@
   .sc { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
   .sc-main { grid-area: 1 / 1 / 2 / 2; padding: 12px; }
   .sc-in { min-width: 0; }
-  .sc-help { display: none; }
 }
+.sc-stats .sc-x { font-size: 14px; }

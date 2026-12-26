@@ -2,12 +2,12 @@
 .mt { display: grid; grid-template-columns: 230px 1fr 380px; height: 100%; min-height: 0; }
 .mt-list { display: block; padding: 6px 8px 14px; }
 .mt-g { padding: 12px 6px 4px; }
-.mt-it { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: var(--r-sm); cursor: pointer; color: var(--text2); font-size: 12.5px; }
+.mt-it { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: var(--r-sm); cursor: pointer; color: var(--text2); font-size: 14px; }
 .mt-it:hover { background: #262626; color: var(--text); }
-.mt-it.on { background: var(--line); color: var(--accent); }
+.mt-it.on { background: var(--line); color: var(--text); }
 .mt-mini { width: 26px; height: 26px; flex: none; color: var(--muted); }
 .mt-it.on .mt-mini { color: var(--accent); }
-.mt-ai { width: 26px; display: grid; place-items: center; color: var(--muted); font-size: 10px; }
+.mt-ai { width: 26px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 .mt-main { padding: 18px 24px; display: block; background: var(--base); }
 .mt-ed { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 24px; align-items: start; }
 .mt-graph { width: 100%; height: auto; overflow: visible; touch-action: none; user-select: none; }
@@ -19,7 +19,7 @@
 .mt-h { fill: var(--base); stroke: var(--text); stroke-width: 2.5; cursor: grab; }
 .mt-h:hover { fill: var(--accent); }
 .mt-dot { fill: var(--yellow); }
-.mt-t { font: 11px var(--mono); fill: var(--muted); }
+.mt-t { font: 12px var(--mono); fill: var(--muted); }
 .mt-side { display: grid; gap: 12px; }
 .mt-css { background: var(--raised); }
 .mt-css.bad { box-shadow: inset 0 -2px var(--bad); }
@@ -29,7 +29,7 @@
 .field b { color: var(--accent); font-family: var(--mono); font-weight: 600; }
 .mt-chk { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: 12px; white-space: nowrap; }
 .mt-note { font-size: 12px; margin: 0; line-height: 1.5; }
-.mt-note code { font: 11px var(--mono); color: var(--accent); }
+.mt-note code { font: 12px var(--mono); color: var(--accent); }
 .mt-prev { display: grid; gap: 8px; margin: 22px 0 6px; }
 .mt-lane { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; }
 .mt-lane .lbl { overflow: hidden; text-overflow: ellipsis; }
@@ -50,9 +50,9 @@
 .mt-vars { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
 .mt-icons { display: flex; flex-wrap: wrap; gap: 3px; }
 .mt-icons button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; font-size: 15px; }
-.mt-icons button.on { background: var(--line); color: var(--accent); }
+.mt-icons button.on { background: var(--line); color: var(--text); }
 .mt-out { display: block; padding-bottom: 10px; }
-.mt-o pre { margin: 0 10px 8px; padding: 10px 12px; background: var(--deep); border-radius: var(--r); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--text2); max-height: 360px; overflow: auto; }
+.mt-o pre { margin: 0 10px 8px; padding: 10px 12px; background: var(--deep); border-radius: var(--r); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--text2); max-height: 360px; overflow: auto; }
 
 @media (max-width: 760px) {
   .mt { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }

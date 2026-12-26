@@ -6,7 +6,7 @@ Athena is the room explorer in Daedalus. It generates, edits, solves and plays r
 - **Top bar:**
   - New, Open, Save, Save as (`.toon`; `.json` opens too).
   - Generate.
-  - Quick check, Solve, Play.
+  - Play. Quick check and Solve are in the panel under the map.
   - Undo and redo (Ctrl+Z / Ctrl+Y). Ctrl+S saves.
 - **Graph:**
   - Double-click empty space to add a room.

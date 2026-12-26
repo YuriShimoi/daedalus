@@ -52,8 +52,9 @@ test('mix layers sounds with delay and volume', () => {
   assert.ok(Math.abs(x[10] - one[10]) < 1e-6);
 });
 
-// Shape test against tools/media/sfx.py: same params must give the same samples (non-noise waves).
-const SFX_PY = 'D:/claude_cache/tools/media/sfx.py';
+// Shape test against a Python port (its path in SFX_PY): same params must give the same samples
+// (non-noise waves). Skipped when it is not set.
+const SFX_PY = process.env.SFX_PY ?? '';
 const hasPython = (() => {
   try {
     execFileSync('python', ['--version']);

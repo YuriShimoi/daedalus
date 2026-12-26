@@ -20,6 +20,7 @@
       DAE.MapView.init();
       DAE.Seeds.init();
       DAE.TestView.init();
+      DAE.Fold.watch(document.getElementById('inspector'), 'hephaestus');
       Main.phone();
       App.on(reason => Main.refresh(reason));
       Main.keys();
@@ -49,9 +50,9 @@
         }
         groups[p.group].append(new Option(p.name, p.id));
       }
-      $sel.onchange = () => {
+      $sel.onchange = async () => {
         if(!$sel.value) return;
-        if(!Main.confirmDiscard()) {
+        if(!await Main.confirmDiscard()) {
           $sel.value = '';
           return;
         }
@@ -232,18 +233,22 @@
     //#region [ Files ]
     static confirmDiscard() {
       if(!App.dirty) return true;
-      return confirm('Discard the unsaved changes?');
+      return DAE.Ask.discard({
+        name: App.file.name,
+        isDirty: () => App.dirty,
+        save: () => Main.save(false),
+      });
     }
 
-    static newRecipe() {
-      if(!Main.confirmDiscard()) return;
+    static async newRecipe() {
+      if(!await Main.confirmDiscard()) return;
       const recipe = Recipe.empty();
       recipe.stages = [Recipe.stage('noise')];
       App.load(recipe);
     }
 
     static async open() {
-      if(!Main.confirmDiscard()) return;
+      if(!await Main.confirmDiscard()) return;
       const file = await FileIO.open({ types: FILE_TYPES, accept: '.toon,.json' });
       if(file) Main.openText(file.name, file.text, file.handle);
     }
@@ -365,7 +370,7 @@
         document.body.classList.remove('dragging');
         const file = e.dataTransfer.files[0];
         if(!file) return;
-        if(!Main.confirmDiscard()) return;
+        if(!await Main.confirmDiscard()) return;
         Main.openText(file.name, await file.text());
       });
     }

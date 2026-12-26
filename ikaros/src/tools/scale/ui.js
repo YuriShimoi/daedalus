@@ -18,13 +18,25 @@
   };
   let $;
 
+  const HELP = [
+    'Click a die: roll it',
+    'Shift+click: add it to the formula',
+    'NdS: N dice with S sides',
+    '+ − × ÷ ( ): whole numbers',
+    '4d6kh3, 2d20kl1, 5d8dl2: keep or drop dice',
+    'd6!: explode',
+    'd10r2: reroll low once',
+    'adv / dis: two D20, keep the best or the worst',
+    'd%: percent',
+  ];
+
   const html = `
     <div class="sc">
       <section class="sc-main scroll">
         <div class="sc-top">
           <div class="sc-f">
             <input class="sc-in mono" spellcheck="false" placeholder="(3D6+1D12)*2+1D100">
-            <button class="primary sc-roll" data-a="roll">${Kit.icon('dice-d20')}Roll</button>
+            <button class="primary sc-roll" data-a="roll" title="Roll (Enter)">${Kit.icon('dice-d20')}Roll</button>
           </div>
           <div class="sc-err"></div>
           <div class="sc-dice"></div>
@@ -33,14 +45,8 @@
             <span class="sc-chips"></span>
             <input class="sc-add mono" placeholder="D7" title="Add a die: 4 to 100 sides">
             <button class="ghost" data-a="reset" title="Back to D4 D6 D8 D10 D12 D20 D100">reset</button>
+            ${DAE.Ask.help(HELP)}
           </div>
-          <p class="muted sc-help">
-            Click a die to roll it, Shift+click to add it to the formula.
-            Formulas: <code>NdS</code>, <code>+ − × ÷</code> (whole numbers), <code>( )</code>,
-            keep / drop <code>4d6kh3 2d20kl1 5d8dl2</code>, explode <code>d6!</code>,
-            reroll low once <code>d10r2</code>, <code>adv</code> / <code>dis</code>,
-            <code>d%</code>.
-          </p>
         </div>
         <div class="sc-result"></div>
         <div class="sc-odds"></div>
@@ -273,7 +279,6 @@
     $.innerHTML = html;
     api.actions([
       ['download', 'History', () => Kit.download('rolls.csv', historyCsv(), 'text/csv'), { title: 'History as CSV' }],
-      ['dice-d20', 'Roll', () => roll(), { primary: true, title: 'Roll (Enter)' }],
     ]);
     const $in = $.querySelector('.sc-in');
     $in.addEventListener('input', Kit.later(() => {
@@ -345,12 +350,13 @@
         redrawSet();
       }
       if(a === 'save') {
-        const name = prompt('Name for this formula', st.formula);
-        if(name) {
-          st.saved.push({ name, formula: st.formula });
+        const { formula } = st;
+        DAE.Ask.name('Save this formula', formula).then(name => {
+          if(!name) return;
+          st.saved.push({ name, formula });
           drawSide();
           save();
-        }
+        });
       }
       if(a === 'unsave') {
         st.saved.splice(+e.target.closest('[data-i]').dataset.i, 1);

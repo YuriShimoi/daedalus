@@ -37,7 +37,7 @@ A dialog runs like an outline read from top to bottom: siblings run in order, an
 - **Graph:**
   - Every dialog is drawn as a top-down tree. Solid lines are the next steps, dotted lines are branches that join again, dashed purple lines are jumps, and dashed pink lines are jumps that loop back.
   - A small dot under a node means the dialog can end there.
-  - Click a node to select it in the tree. The wheel zooms, dragging pans, *Fit* shows everything, and *Selected* centers the selection.
+  - Click a node to select it in the tree. The wheel zooms, dragging pans, *Fit* shows everything (a big file opens close to the selected node), and *Selected* centers the selection.
 - **Side panel:**
   - **Node:** every field of the selected node. Renaming its id updates the jumps that point to it. Buttons for next, child, duplicate, *Play from here* and delete.
   - **Play:** pick a dialog and press Start. Lines show as a chat and choices as buttons (the number keys pick them). *Back* undoes the last pick. Variables that changed are highlighted, events show in the log, and clicking a message selects its node.

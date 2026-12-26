@@ -9,7 +9,7 @@ class Play {
 
   static start() {
     if(!App.issues.ok) {
-      alert('Fix the validation errors before playing.');
+      DAE.Ask.tell('This map can\'t be played yet', 'Fix the validation errors first.');
       return;
     }
     SolverPanel.stop(true);

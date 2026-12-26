@@ -22,14 +22,24 @@ class Files {
   //#endregion
 
   //#region [ Project ]
-  static newProject(mode = App.p?.mode ?? 'music') {
-    if(App.dirty && !confirm('Discard unsaved changes?')) return;
+  /** False when the user wants to keep the open project. */
+  static async mayReplace() {
+    if(!App.p) return true;
+    return DAE.Ask.discard({
+      name: App.fileName,
+      isDirty: () => App.dirty,
+      save: () => Files.save(),
+    });
+  }
+
+  static async newProject(mode = App.p?.mode ?? 'music') {
+    if(!await Files.mayReplace()) return;
     Files.handle = null;
     App.load(DAE.Project.create(mode), 'untitled.toon');
   }
 
   static async open() {
-    if(App.dirty && !confirm('Discard unsaved changes?')) return;
+    if(!await Files.mayReplace()) return;
     const f = await Files.pick();
     if(!f) return;
     try {
@@ -37,7 +47,7 @@ class Files {
       Files.handle = f.handle ?? null;
     }
     catch(err) {
-      alert(`Can't read ${f.name}:\n${err.message}`);
+      DAE.Ask.tell(`Can't read ${f.name}`, err.message);
     }
   }
 
@@ -120,7 +130,7 @@ class Files {
       return tpl;
     }
     catch(err) {
-      alert(`Can't read ${f.name}:\n${err.message}`);
+      DAE.Ask.tell(`Can't read ${f.name}`, err.message);
       return null;
     }
   }
@@ -137,7 +147,7 @@ class Files {
       return doc.apolloPreset ?? doc;
     }
     catch(err) {
-      alert(`Can't read ${f.name}:\n${err.message}`);
+      DAE.Ask.tell(`Can't read ${f.name}`, err.message);
       return null;
     }
   }

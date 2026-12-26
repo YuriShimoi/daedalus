@@ -79,7 +79,7 @@ class Widgets {
       const id = DAE.Handoff.give(name, text);
       window.open(`../ikaros/index.html?tool=${tool}&open=${id}`, '_blank');
     }
-    catch { alert('Too big to hand over to Ikaros (browser storage is full).'); }
+    catch { DAE.Ask.tell('Too big to hand over to Ikaros', 'The browser storage is full.'); }
   }
 
   /** Right-click rows for a widget item. */

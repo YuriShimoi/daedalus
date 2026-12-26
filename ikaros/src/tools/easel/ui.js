@@ -37,11 +37,34 @@
 
   //#region [ Markup ]
   const SCALE_BUTTONS = [1, 2, 4, 8].map(s => `<button data-v="${s}">${s}×</button>`).join('');
+  const HELP = {
+    slice: [
+      'Click a frame: select (Shift: a range, Ctrl: add)',
+      'Drag a frame: move it',
+      'Drag its corner: resize',
+      'Del: remove',
+      'N + drag: draw a new one',
+    ],
+    animate: [
+      'Click frames on the sheet: add them to the current animation',
+      'Click the preview: set the pivot',
+    ],
+    autotile: [
+      'Source: two tiles side by side (border, floor), each one grid wide.',
+      'Makes the full 48-tile set (12 × 4) for every neighbor mix.',
+    ],
+    map: [
+      'Right-click: erase',
+      'The terrain layer picks autotiles by their neighbors.',
+      'It needs a 48-tile autotile sheet: make one in Autotile.',
+    ],
+  };
+
   const html = `
     <div class="ea" data-tab="slice">
       <aside class="pane ea-side scroll">
         <div class="ea-p" data-for="slice">
-          <div class="section">Slice</div>
+          <div class="section">Slice${DAE.Ask.help(HELP.slice)}</div>
           <div class="seg ea-wide" data-k="mode"><button
             data-v="grid">${Kit.icon('border-all')}Grid</button><button
             data-v="islands">${Kit.icon('wand-magic-sparkles')}Islands</button></div>
@@ -67,25 +90,18 @@
               parts closer than the gap stay in one frame.</p>
           </div>
           <button class="primary ea-wide" data-a="slice">${Kit.icon('border-all')}Slice</button>
-          <p class="muted ea-note">Click a frame to select, Shift for a range, Ctrl to add.
-            Drag a frame to move it, its corner to resize. <kbd>Del</kbd> removes,
-            <kbd>N</kbd> + drag draws a new one.</p>
           <div class="section">Frames <span class="muted ea-fcount"></span></div>
           <div class="ea-thumbs"></div>
         </div>
         <div class="ea-p" data-for="animate">
-          <div class="section">Animations</div>
+          <div class="section">Animations${DAE.Ask.help(HELP.animate)}</div>
           <div class="ea-anims"></div>
           <button class="ea-wide" data-a="anim-new">
             ${Kit.icon('plus')}New from selected frames</button>
           <div class="ea-anim-o"></div>
-          <p class="muted ea-note">Click frames on the sheet to add them to the current animation.
-            Click the preview to set the pivot.</p>
         </div>
         <div class="ea-p" data-for="autotile">
-          <div class="section">Autotile</div>
-          <p class="muted ea-note">Source: two tiles side by side (border, floor), each one grid
-            wide. Makes the full 48-tile set (12 × 4) for every neighbor mix.</p>
+          <div class="section">Autotile${DAE.Ask.help(HELP.autotile)}</div>
           <button class="ea-wide" data-a="auto-open">${Kit.icon('folder-open')}Open a source</button>
           <button class="ea-wide" data-a="auto-sheet">Use the current sheet</button>
           <div class="ea-row"><label class="field"><span>Grid</span><input
@@ -101,7 +117,7 @@
             ${Kit.icon('download')}Download mask table</button>
         </div>
         <div class="ea-p" data-for="map">
-          <div class="section">Test map</div>
+          <div class="section">Test map${DAE.Ask.help(HELP.map)}</div>
           <div class="ea-row"><label class="field"><span>Width</span><input
             type="number" min="1" max="256" data-m="w"></label><label
             class="field"><span>Height</span
@@ -116,8 +132,6 @@
             data-v="erase" title="Erase (E)">${Kit.icon('eraser')}</button></div>
           <div class="section ea-pal-t">Tiles</div>
           <div class="ea-thumbs ea-pal"></div>
-          <p class="muted ea-note">Right click erases. The terrain layer picks autotiles by their
-            neighbors (needs a 48-tile autotile sheet: make one in Autotile).</p>
         </div>
       </aside>
       <div class="split"></div>

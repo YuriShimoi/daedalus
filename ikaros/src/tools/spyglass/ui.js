@@ -121,7 +121,6 @@ passages[2]{from,to,lock}:
         <span>path <span class="path sg-path">—</span></span>
         <button data-a="copy-path">copy</button>
         <span class="sp" style="flex:1"></span>
-        <span class="sg-stats"></span>
         <span class="sg-pos"></span>
       </div>
     </div>`;
@@ -189,11 +188,8 @@ passages[2]{from,to,lock}:
     }
     const rootMoved = st.cards[st.root]?.path !== (old[st.root]?.path ?? '');
     if(st.root >= st.cards.length || rootMoved) st.root = 0;
-    const s = Tree.stats(r.value);
     $err.className = 'sg-err ok';
-    $err.textContent = `● valid ${fmt.toUpperCase()} · ${s.objects} objects · `
-      + `${s.arrays} arrays · ${s.values} values · depth ${s.depth}`;
-    $.querySelector('.sg-stats').textContent = `${st.cards.length} cards · ${s.nodes} nodes`;
+    $err.innerHTML = `${Kit.icon('circle-check')} valid ${fmt.toUpperCase()}`;
     layout();
     if(fresh && !keepView) fit();
     doSearch(false);

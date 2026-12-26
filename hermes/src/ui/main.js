@@ -20,6 +20,8 @@
       DAE.Tree.init();
       DAE.Graph.init();
       DAE.Inspector.init();
+      DAE.Fold.watch(document.getElementById('side-pane'), 'hermes');
+      DAE.Fold.watch(document.getElementById('rail'), 'hermes-rail');
       Main.phone();
       App.on(() => Main.refresh());
       document.getElementById('issues-chip').onclick = () => DAE.Inspector.show('issues');
@@ -111,16 +113,20 @@
     //#region [ Files ]
     static confirmDiscard() {
       if(!App.dirty) return true;
-      return confirm('Discard the unsaved changes?');
+      return DAE.Ask.discard({
+        name: App.file.name,
+        isDirty: () => App.dirty,
+        save: () => Main.save(false),
+      });
     }
 
-    static newFile() {
-      if(!Main.confirmDiscard()) return;
+    static async newFile() {
+      if(!await Main.confirmDiscard()) return;
       App.load(Dialogs.empty());
     }
 
     static async open() {
-      if(!Main.confirmDiscard()) return;
+      if(!await Main.confirmDiscard()) return;
       const file = await FileIO.open({ types: FILE_TYPES, accept: '.toon,.json' });
       if(file) Main.openText(file.name, file.text, file.handle);
     }
@@ -214,7 +220,7 @@
         depth = 0;
         document.body.classList.remove('dragging');
         const file = e.dataTransfer.files[0];
-        if(!file || !Main.confirmDiscard()) return;
+        if(!file || !await Main.confirmDiscard()) return;
         Main.openText(file.name, await file.text());
       });
     }

@@ -4,7 +4,6 @@ body {
   display: grid;
   grid-template: 48px 1fr 210px / 1fr 360px;
   overflow: hidden;
-  font-size: 13px;
 }
 
 /* top bar */
@@ -39,13 +38,13 @@ body {
 .canvas-tools { position: absolute; left: 12px; top: 12px; display: flex; gap: 4px; }
 .canvas-tools button { padding: 6px 8px; background: var(--base); }
 .canvas-tools button:hover { background: var(--line); }
-.hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
+.hint { position: absolute; left: 14px; bottom: 12px; font-size: 18px; }
 .mode-banner { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--base); color: var(--accent); border-radius: var(--r-lg); padding: 6px 14px; font-weight: 600; }
 
 /* side panel */
 #side { grid-area: 2 / 2 / 4 / 3; background: var(--base); display: flex; flex-direction: column; overflow: hidden; }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px; background: var(--deep); }
-.tabs button { padding: 5px 8px; background: transparent; color: var(--muted); font-size: 12px; }
+.tabs button { padding: 5px 8px; background: transparent; color: var(--muted); font-size: 14px; }
 .tabs button:hover { background: var(--raised); color: var(--text2); }
 .tabs button.on { background: var(--line); color: var(--accent); }
 .pane { padding: 4px 14px 14px; overflow: auto; flex: 1; }
@@ -80,18 +79,18 @@ input.bad { box-shadow: inset 0 0 0 1px var(--bad); }
 .card.folded .fold svg { transform: rotate(-90deg); }
 .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
 .fld { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.fld > span { font-size: 11px; color: var(--muted); }
+.fld > span { font-size: 12px; color: var(--muted); }
 .fld.wide { grid-column: 1 / -1; }
 .fld.bool { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 6px; }
 .fld.bool > span { font-size: 12px; color: var(--text2); }
 .fld.inline { flex-direction: row; align-items: center; gap: 5px; flex: none; }
 .rowcard .fld.inline input { width: 50px; }
-.card input:not([type=checkbox]), .card select, .rowcard input:not([type=checkbox]), .rowcard select { width: 100%; min-width: 0; padding: 3px 6px; font-size: 12px; background: var(--base); }
+.card input:not([type=checkbox]), .card select, .rowcard input:not([type=checkbox]), .rowcard select { width: 100%; min-width: 0; padding: 3px 6px; font-size: 14px; background: var(--base); }
 .card input:focus, .card select:focus, .rowcard input:focus, .rowcard select:focus { outline: 1px solid var(--line); }
 .rowcard { display: flex; align-items: center; gap: 8px; background: var(--raised); border-radius: var(--r); padding: 4px 4px 4px 10px; }
 .rowcard > .ic { flex: none; color: var(--muted); }
 .rowcard > select, .rowcard > input { flex: 1; }
-.rowcard .muted { font-size: 11px; white-space: nowrap; }
+.rowcard .muted { font-size: 12px; white-space: nowrap; }
 .rowcard .sum { overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .card .del, .rowcard .del { flex: none; background: none; color: var(--muted); padding: 2px 6px; }
 .card .del:hover, .rowcard .del:hover { color: var(--bad); background: none; }
@@ -106,19 +105,19 @@ input.bad { box-shadow: inset 0 0 0 1px var(--bad); }
 .progress { color: var(--text2); font-size: 12px; font-family: var(--mono); }
 .routes .route { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r); background: var(--raised); margin-bottom: 4px; cursor: pointer; }
 .routes .route.on { box-shadow: inset 0 0 0 1px var(--accent); }
-.routes .n { width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: var(--base); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
-.routes .meta { color: var(--text2); font-size: 11px; font-family: var(--mono); }
+.routes .n { width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: var(--base); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.routes .meta { color: var(--text2); font-size: 12px; font-family: var(--mono); }
 .stats { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 12px; font-family: var(--mono); font-size: 12px; margin-bottom: 6px; }
 .stats .k { color: var(--muted); }
 .kv { font-size: 12px; color: var(--text2); margin: 2px 0; }
 .kv b { color: var(--text); font-weight: 600; }
-.log { font-family: var(--mono); font-size: 11.5px; color: var(--text2); white-space: pre-wrap; }
+.log { font-family: var(--mono); font-size: 12px; color: var(--text2); white-space: pre-wrap; }
 .log .cur { color: var(--accent); }
 .slider { display: flex; align-items: center; gap: 6px; }
 .slider input { flex: 1; }
-.section .sec-btn { order: 2; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.section .sec-btn { order: 2; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.actions button { padding: 4px 9px; font-size: 12px; }
+.actions button { padding: 4px 9px; font-size: 14px; }
 .actions button.fight { background: var(--bad); color: var(--base); font-weight: 600; }
 .actions button.go { background: var(--accent); color: var(--base); }
 
@@ -143,7 +142,7 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .chip-item { display: inline-flex; align-items: center; gap: 5px; background: var(--base); border-radius: var(--r-sm); padding: 2px 2px 2px 7px; font-size: 12px; color: var(--text); }
 .chip-item > .ic { color: var(--accent); }
-.chip-item button { display: inline-flex; background: none; color: var(--text2); padding: 2px 4px; font-size: 10px; }
+.chip-item button { display: inline-flex; background: none; color: var(--text2); padding: 2px 4px; font-size: 14px; }
 .chip-item button:hover { color: var(--bad); background: none; }
 .card .chips select[data-add] { width: auto; flex: none; color: var(--text2); }
 .fld.bool b { color: var(--text); font-weight: 600; }
@@ -157,7 +156,6 @@ dialog .seed button { flex: none; padding: 4px 9px; }
 /* phone: every block of the dock is its own sheet */
 @media (max-width: 760px) {
   #canvas { grid-area: 2 / 1 / 3 / 2; }
-  #canvas .hint { display: none; }
   .canvas-tools button { min-width: 40px; height: 40px; }
   .mode-banner { display: none; }
   #dock { display: contents; }

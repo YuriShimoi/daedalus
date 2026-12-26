@@ -433,7 +433,6 @@
           ['download', 'Results (CSV)', () => Kit.download('spins.csv', resultsCsv(), 'text/csv')],
         ]);
       }],
-      ['dharmachakra', 'Spin', () => spin(1), { primary: true, title: 'Spin (Space)' }],
     ]);
     const openText = (text, name = 'wheel') => {
       try {
@@ -571,12 +570,13 @@
         save();
       }
       if(a === 'save') {
-        const name = prompt('Name for this wheel', st.name);
-        if(!name) return;
-        st.name = name;
-        api.get('saved', []).then(list => {
+        DAE.Ask.name('Save this wheel', st.name).then(async name => {
+          if(!name) return;
+          st.name = name;
+          const list = await api.get('saved', []);
           const others = list.filter(w => w.name !== name);
-          api.set('saved', [{ ...wheelData(), name }, ...others]).then(drawSide);
+          await api.set('saved', [{ ...wheelData(), name }, ...others]);
+          drawSide();
         });
       }
       if(a === 'unsave') {
