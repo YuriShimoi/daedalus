@@ -51,3 +51,9 @@
 .wh-sv em { font-style: normal; color: var(--muted); font-size: 11px; }
 .wh-sv button { padding: 0 4px; }
 .wh-note { padding: 4px 0; font-size: 12px; margin: 0; }
+
+@media (max-width: 760px) {
+  .wh { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .wh-main { grid-area: 1 / 1 / 2 / 2; }
+  .wh-wrap { width: min(92%, 45dvh); }
+}

@@ -104,6 +104,7 @@ class SolverPanel {
   //#region [ Full search ]
   static solve() {
     if(SolverPanel.run) return;
+    DAE.Mobile.open('#dock-solver');
     if(!App.issues.ok) {
       document.getElementById('sv-progress').textContent = 'Fix the validation errors first.';
       return;

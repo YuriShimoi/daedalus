@@ -120,3 +120,19 @@ input[type=checkbox] { accent-color: var(--accent); }
 .tbl td { padding: 4px 8px; border-top: 1px solid #2A2A2A; vertical-align: middle; }
 .tbl tr:hover td { background: #262626; }
 .tbl input, .tbl select { padding: 3px 6px; font-size: 12px; background: var(--base); }
+
+/* phone: the home cards replace the rail; a subtool shows its main pane, the others are sheets */
+@media (max-width: 760px) {
+  #rail, .split { display: none; }
+  #stage { grid-area: 2 / 1 / 3 / 2; --m-row: 2; }
+  #top .crumb .muted { display: none; }
+  #top #tool-bar:not(:empty) { display: flex; order: 5; flex-basis: 100%; margin: 0; }
+  #tool-bar .seg { flex: 1; }
+  #tool-bar .seg button { flex: 1; height: 36px; font-size: 14px; }
+  .home-in { padding: 12px; }
+  .card { padding: 10px; }
+  .card .t { gap: 8px; font-size: 18px; }
+  .card .t i { width: 34px; height: 34px; font-size: 28px; }
+  .bar { flex-wrap: wrap; padding: 4px 8px; }
+  .m-sheet > * { flex-shrink: 0; }
+}

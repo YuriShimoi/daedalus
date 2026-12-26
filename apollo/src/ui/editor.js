@@ -177,22 +177,25 @@ class Editor {
       <div class="vel adv" ${wide}><span>velocity</span><div class="bars" id="roll-vel"></div></div>
       <p class="hint">${hint}</p>`;
     Editor.#drawNotes();
-    const key = `${pat.id}`;
-    if(Editor.#scroll[key] === undefined) {
-      const total = pat.notes.reduce((a, n) => a + n.pitch, 0);
-      const avg = pat.notes.length ? total / pat.notes.length : 62;
-      Editor.#scroll[key] = Math.max(0, (HI - avg) * 13 - $e.clientHeight / 2);
-    }
-    $e.scrollTop = Editor.#scroll[key];
-    $e.onscroll = () => {
-      Editor.#scroll[key] = $e.scrollTop;
-    };
+    const total = pat.notes.reduce((a, n) => a + n.pitch, 0);
+    const avg = pat.notes.length ? total / pat.notes.length : 62;
+    const middle = Math.max(0, (HI - avg) * 13 - $e.clientHeight / 2);
+    Editor.#keepScroll($e, pat.id, middle);
     document.getElementById('roll-keys').onpointerdown = e => {
       const p = Number(e.target.dataset.k);
       if(p) Editor.preview(p);
     };
     Editor.#bindRoll(document.getElementById('roll-grid'), pat);
     Editor.#bindVel(document.getElementById('roll-vel'), pat);
+  }
+
+  /** Each pattern remembers its own scroll position; `first` is where a new one starts. */
+  static #keepScroll($e, id, first) {
+    Editor.#scroll[id] ??= first;
+    $e.scrollTop = Editor.#scroll[id];
+    $e.onscroll = () => {
+      Editor.#scroll[id] = $e.scrollTop;
+    };
   }
 
   static #drawNotes() {
@@ -237,8 +240,27 @@ class Editor {
     };
   }
 
+  /** The finger turned out to be scrolling: take back what its press did. */
+  static #giveUp() {
+    if(!Editor.#drag) return;
+    Editor.#drag = null;
+    App.undo();
+  }
+
   static #bindRoll($g, pat) {
-    $g.oncontextmenu = e => e.preventDefault();
+    $g.oncontextmenu = e => {
+      e.preventDefault();
+      if(e.pointerType !== 'touch') return;
+      // a finger held on a note deletes it; the press already opened the undo step
+      const $note = e.target.closest('.note');
+      if(!$note) return;
+      Editor.#drag = null;
+      const [held] = pat.notes.splice(Number($note.dataset.i), 1);
+      Editor.sel.delete(held);
+      Editor.#drawNotes();
+      App.live();
+    };
+    $g.onpointercancel = () => Editor.#giveUp();
     $g.onpointerdown = e => {
       const at = Editor.#at($g, e);
       const $note = e.target.closest('.note');
@@ -406,6 +428,7 @@ class Editor {
       + ' The keyboard plays the rows too (first key = kick).';
     $e.innerHTML = `<div class="steps" id="steps" style="grid-template-columns:${cols}">${html}</div>
       <p class="hint">${hint}</p>`;
+    Editor.#keepScroll($e, pat.id, 0);
     const $s = document.getElementById('steps');
     $s.querySelectorAll('[data-row]').forEach($l => {
       $l.onpointerdown = () => Editor.preview(Number($l.dataset.row));
@@ -440,6 +463,11 @@ class Editor {
         const $x = ev.target.closest('[data-s]');
         if($x) apply($x, false);
       };
+    };
+    $s.onpointercancel = () => {
+      if(paint === null) return;
+      paint = null;
+      App.undo();
     };
     $s.onpointerup = $s.onpointerleave = () => {
       if(paint === null) return;

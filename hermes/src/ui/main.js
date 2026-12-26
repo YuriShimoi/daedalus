@@ -20,6 +20,7 @@
       DAE.Tree.init();
       DAE.Graph.init();
       DAE.Inspector.init();
+      Main.phone();
       App.on(() => Main.refresh());
       document.getElementById('issues-chip').onclick = () => DAE.Inspector.show('issues');
       Main.keys();
@@ -53,7 +54,20 @@
         $b.onclick = () => Main.setView(view.id);
         $seg.append($b);
       }
-      Main.setView('split');
+      Main.setView(DAE.Mobile.on ? 'tree' : 'split');
+    }
+
+    /** Phone layout: panels in the bottom bar, the less used buttons behind the ellipsis. */
+    static phone() {
+      const [$new] = document.querySelectorAll('#file-bar button');
+      const [, $redo] = document.querySelectorAll('#history-bar button');
+      $new.id = 'new-btn';
+      $redo.id = 'redo-btn';
+      DAE.Mobile.more('#new-btn, #redo-btn, #issues-chip, #export-btn, .file');
+      DAE.Mobile.bar([
+        { icon: 'comments', label: 'Dialogs', target: '#rail' },
+        { icon: 'pen', label: 'Node', target: '#side' },
+      ]);
     }
 
     static setView(id) {
@@ -85,7 +99,7 @@
       const $chip = document.getElementById('issues-chip');
       const errors = App.issues.filter(i => i.level === 'error').length;
       const warns = App.issues.length - errors;
-      $chip.className = 'chip';
+      $chip.classList.remove('good', 'warn', 'bad');
       if(errors) $chip.classList.add('bad');
       else if(warns) $chip.classList.add('warn');
       else $chip.classList.add('good');

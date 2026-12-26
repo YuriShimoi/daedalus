@@ -712,6 +712,16 @@ passages[2]{from,to,lock}:
       }
       select({ card: id, row });
     });
+    DAE.Touch.pinch($svg, {
+      start: () => {
+        drag = null;
+      },
+      move: (factor, x, y, dx, dy) => {
+        View.pan(st.view, dx, dy);
+        View.zoomAt(st.view, rect(), factor, x, y, 0.02, 4);
+        applyView();
+      },
+    });
     $svg.addEventListener('dblclick', e => {
       const $card = e.target.closest('[data-card]');
       if(!$card) return fit();

@@ -2,6 +2,17 @@
 DAE.Icons.mount();
 DAE.Samples.collect();
 Header.init();
+// phone layout: panels in the bottom bar, the less used controls behind the ellipsis
+document.querySelectorAll('#top > .group').forEach($group => {
+  if($group.querySelector('input, select')) $group.classList.add('m-more');
+});
+DAE.Mobile.more('#level-tabs, #btn-loop, #btn-redo, #btn-new, #btn-open, .file');
+DAE.Mobile.bar([
+  { icon: 'sliders', label: 'Instrument', target: '#inspector', cls: 'mo' },
+  { icon: 'list', label: 'Sounds', target: '#sfx-left', cls: 'so' },
+  { icon: 'layer-group', label: 'Mixer', target: '#sfx-right', cls: 'so adv' },
+  { icon: 'keyboard', label: 'Keyboard', target: '#kbd' },
+]);
 Start.init();
 Keyboard.init();
 
@@ -23,6 +34,7 @@ addEventListener('pointerdown', () => {
   Audio.resume();
 }, { once: true, capture: true });
 addEventListener('pointerup', () => Playlist.endPaint());
+addEventListener('pointercancel', () => Playlist.endPaint());
 addEventListener('blur', () => Keyboard.allOff());
 
 addEventListener('keydown', e => {

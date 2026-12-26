@@ -22,6 +22,7 @@ class Playback {
     Playback.index = 0;
     Playback.#banner(true);
     Playback.refresh();
+    DAE.Mobile.open('#dock-side');
   }
 
   /** Route view banner on the canvas, like play mode's. */

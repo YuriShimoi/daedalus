@@ -1,5 +1,6 @@
 // Hub: the rail of subtools, the home grid, loading a subtool's files the first time it opens,
 // header actions per subtool, recent files, handoffs from other Daedalus tools, drops.
+// `panels` of a subtool: what its bottom bar opens on a phone (shared/mobile.js).
 // A subtool's ui.js calls Hub.register(id, { mount(api), show?, hide?, open?(file), drop?(files), keys?(e) }).
 class Hub {
   static TOOLS = [
@@ -8,48 +9,77 @@ class Hub {
       job: 'TOON / JSON as cards and edges: synced text, search, collapse, paths, convert.',
       files: ['core.js', 'ui.js'],
       ext: ['toon', 'json'],
+      panels: [
+        { icon: 'code', label: 'Text', target: '.sg-text' },
+      ],
     },
     {
       id: 'caliper', name: 'Caliper', icon: 'ik-caliper',
       job: 'Compare two TOON / JSON files as trees: added, removed, changed, moved.',
       files: ['../spyglass/core.js', 'core.js', 'ui.js'],
       ext: [],
+      panels: [
+        { icon: 'code', label: 'Texts', target: '.cl-texts', start: true },
+        { icon: 'list', label: 'Changes', target: '.cl-list' },
+      ],
     },
     {
       id: 'prisma', name: 'Prisma', icon: 'ik-prism',
       job: 'Every color in files or a whole folder, as a palette with what each one paints.',
       files: ['core.js', 'ui.js'],
       ext: ['css', 'scss', 'less', 'sass', 'html', 'htm', 'svg', 'vue'],
+      panels: [
+        { icon: 'folder-open', label: 'Sources', target: '.pr-src' },
+      ],
     },
     {
       id: 'easel', name: 'Easel', icon: 'ik-easel',
       job: 'Slice a spritesheet by grid or islands, build animations, preview and export.',
       files: ['../../../../shared/zip.js', '../../../../shared/gif.js', 'core.js', 'ui.js'],
       ext: ['png', 'gif', 'webp', 'jpg', 'jpeg', 'bmp'],
+      panels: [
+        { icon: 'sliders', label: 'Tools', target: '.ea-side' },
+        { icon: 'film', label: 'Preview', target: '.ea-prev' },
+      ],
     },
     {
       id: 'jigsaw', name: 'Jigsaw', icon: 'ik-jigsaw',
       job: 'Encrypt and decrypt: 50+ ciphers, codes and glyph sets, chains, crack helpers.',
       files: ['core.js', 'ui.js'],
       ext: [],
+      panels: [
+        { icon: 'link', label: 'Chain', target: '.jg-steps' },
+        { icon: 'key', label: 'Crack', target: '.jg-side' },
+      ],
     },
     {
       id: 'scale', name: 'Scale', icon: 'ik-scale',
       job: 'Dice D4 to D100, formulas like (3D6+1D12)*2+1D100, odds and a roll history.',
       files: ['core.js', 'ui.js'],
       ext: [],
+      panels: [
+        { icon: 'clock-rotate-left', label: 'History', target: '.sc-side' },
+      ],
     },
     {
       id: 'wheel', name: 'Wheel', icon: 'ik-wheel',
       job: 'A spinning wheel: items, weights, colors, icons, elimination rounds.',
       files: ['../metronome/core.js', 'core.js', 'ui.js'],
       ext: [],
+      panels: [
+        { icon: 'list', label: 'Items', target: '.wh-items' },
+        { icon: 'flag-checkered', label: 'Results', target: '.wh-side' },
+      ],
     },
     {
       id: 'metronome', name: 'Metronome', icon: 'ik-metronome',
       job: 'Easing curves and animation templates (Font Awesome style), copy as CSS / JS.',
       files: ['core.js', 'ui.js'],
       ext: [],
+      panels: [
+        { icon: 'wave-square', label: 'Curves', target: '.mt-list' },
+        { icon: 'code', label: 'Code', target: '.mt-out' },
+      ],
     },
   ];
 
@@ -195,6 +225,7 @@ class Hub {
     Hub.#crumb();
     Hub.#drawActions();
     if(!id) {
+      DAE.Mobile.bar([]);
       Hub.home();
       return null;
     }
@@ -209,12 +240,19 @@ class Hub {
     if(Hub.active !== id) return ui;
     Hub.#crumb();
     Hub.#drawActions();
+    Hub.#phoneBar(id);
     ui.show?.();
     const used = await Hub.store.get('hub.used', {});
     used[id] = Date.now();
     Hub.store.set('hub.used', used);
     if(file) ui.open?.(file);
     return ui;
+  }
+
+  static #phoneBar(id) {
+    const home = { icon: 'house', label: 'Home', run: () => Hub.show(null) };
+    const panels = Hub.tool(id).panels;
+    DAE.Mobile.bar([home, ...panels]);
   }
 
   static async home() {

@@ -22,6 +22,7 @@ class App {
     Inspector.init();
     Menu.init();
     SolverPanel.init(document.getElementById('dock'));
+    App.#phone();
     App.#keys();
     App.load(App.starter(), 'untitled.toon');
     const handed = DAE.Handoff.take();   // a map sent from Hestia (?open=)
@@ -242,7 +243,7 @@ class App {
       for(const [id, icon, label, fn, title] of group) {
         const $b = document.createElement('button');
         $b.id = 'btn-' + id;
-        $b.innerHTML = I(icon) + (label ? ` ${label}` : '');
+        $b.innerHTML = I(icon) + (label ? `<span>${label}</span>` : '');
         $b.title = title ?? label;
         $b.onclick = fn;
         if(id === 'solve') $b.className = 'primary';
@@ -264,6 +265,17 @@ class App {
       $tools.append($b);
     }
     document.getElementById('issues').onclick = () => Inspector.show('rules');
+  }
+
+  /** Phone layout: panels in the bottom bar, the less used buttons behind the ellipsis. */
+  static #phone() {
+    DAE.Mobile.more('#btn-new, #btn-saveas, #btn-reroll, #btn-check, #btn-redo, .file');
+    DAE.Mobile.bar([
+      { icon: 'pen', label: 'Edit', target: '#side' },
+      { icon: 'route', label: 'Solver', target: '#dock-solver' },
+      { icon: 'list', label: 'Routes', target: '#dock-routes' },
+      { icon: 'person-walking', label: 'Steps', target: '#dock-side' },
+    ]);
   }
 
   static #keys() {

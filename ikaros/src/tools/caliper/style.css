@@ -47,3 +47,11 @@
 .cl-item .mono { overflow: hidden; text-overflow: ellipsis; }
 .cl .ic.up { transform: rotate(180deg); }
 .cl .empty { height: 100%; }
+
+@media (max-width: 760px) {
+  .cl { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .cl-hsplit { display: none; }
+  .cl-res { grid-area: 1 / 1 / 2 / 2; }
+  .cl-body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .cl-side .cl-code { flex-shrink: 1; }
+}

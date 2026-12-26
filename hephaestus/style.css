@@ -74,7 +74,7 @@ button.primary:hover { background: var(--accent-hover); }
 .views button.on { background: var(--line); color: var(--accent); }
 .view { display: none; position: relative; flex: 1; min-height: 0; }
 .view.on { display: block; }
-#map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; touch-action: none; }
 #map.panning { cursor: grabbing; }
 .map-tools { position: absolute; left: 12px; top: 12px; display: flex; gap: 4px; align-items: center; }
 .map-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; background: var(--base); font-size: 12px; }
@@ -151,3 +151,12 @@ button.primary:hover { background: var(--accent-hover); }
 #drop-hint { position: fixed; inset: 0; display: none; place-items: center; background: color-mix(in srgb, var(--base) 70%, transparent); z-index: 900; pointer-events: none; }
 #drop-hint div { padding: 18px 28px; border-radius: var(--r-lg); background: var(--raised); color: var(--accent); font-weight: 700; font-size: 16px; box-shadow: 0 0 0 2px var(--accent); }
 body.dragging #drop-hint { display: grid; }
+
+@media (max-width: 760px) {
+  #center { grid-area: 2 / 1 / 3 / 2; }
+  #presets { width: 84px; height: 40px; }
+  .views button { padding: 8px 12px; font-size: 14px; }
+  .map-tools button { height: 40px; min-width: 40px; justify-content: center; }
+  .map-tools button span { display: none; }
+  #readout { display: none; }
+}

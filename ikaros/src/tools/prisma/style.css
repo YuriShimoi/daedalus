@@ -14,7 +14,7 @@
 .pr-ext { padding: 0 8px 8px; }
 .pr-ext input { font: 11px var(--mono); background: var(--deep); }
 .pr-main { display: grid; grid-template-rows: auto 1fr 26px; min-width: 0; min-height: 0; background: var(--base); }
-.pr-opts { background: var(--raised); overflow-x: auto; }
+.pr-opts { background: var(--raised); flex-wrap: wrap; padding: 4px 8px; }
 .pr-opts input[type=range] { width: 110px; }
 .pr-merge-v { font-size: 11px; color: var(--text2); min-width: 40px; }
 .pr-opts input[data-o=q] { background: var(--base); padding: 4px 8px; }
@@ -55,3 +55,10 @@
 .pr-cell i { box-shadow: none; }
 .pr-cell:hover { outline: 2px solid var(--text); outline-offset: -2px; z-index: 1; }
 .pr-cell.sel { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 2; }
+
+@media (max-width: 760px) {
+  .pr, .pr.has-detail { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .pr-main { grid-area: 1 / 1 / 2 / 2; }
+  .pr:not(.has-detail) .pr-detail { display: none; }
+  .pr-detail { grid-area: 2 / 1 / 3 / 2; height: 45dvh; }
+}

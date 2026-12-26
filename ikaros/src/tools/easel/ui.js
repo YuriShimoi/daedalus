@@ -262,7 +262,9 @@
   //#region [ Sheet view (canvas) ]
   const $cv = () => $.querySelector('.ea-cv');
   const crect = () => $cv().getBoundingClientRect();
+  let isMoved = false;   // the user zoomed with two fingers: a phone stops refitting the view
   const fitView = () => {
+    isMoved = false;
     if(st.tab === 'map' && st.map) {
       const area = { x: 0, y: 0, w: st.map.w * st.map.cell, h: st.map.h * st.map.cell };
       View.fit(st.paint.view, crect(), area, { pad: 30, max: 8 });
@@ -897,7 +899,7 @@
       drawSheet();
       return true;
     }
-    painting = { val };
+    painting = { val, before: layer().cells.slice() };
     setCell(c.x, c.y, val);
     drawSheet();
     return true;
@@ -915,6 +917,12 @@
     else if(painting) setCell(c.x, c.y, painting.val);
     drawSheet();
     return true;
+  };
+  /** A second finger landed: take back the cells the first one painted. */
+  const mapDrop = () => {
+    if(painting) layer().cells = painting.before;
+    painting = null;
+    paintRect = null;
   };
   const mapUp = () => {
     if(paintRect) {
@@ -1503,6 +1511,20 @@
       mapUp();
       sheetUp();
     });
+    DAE.Touch.pinch($c, {
+      start: () => {
+        mapDrop();
+        drag = null;
+        drawNew = null;
+      },
+      move: (factor, x, y, dx, dy) => {
+        const view = st.tab === 'map' ? st.paint.view : st.view;
+        isMoved = true;
+        View.pan(view, dx, dy);
+        View.zoomAt(view, crect(), factor, x, y, 0.1, 40);
+        drawSheet();
+      },
+    });
     $c.addEventListener('pointerleave', () => {
       hover = null;
       if(st.tab === 'map') drawSheet();
@@ -1515,7 +1537,10 @@
       View.zoomAt(view, crect(), factor, e.clientX, e.clientY, 0.1, 40);
       drawSheet();
     }, { passive: false });
-    new ResizeObserver(() => drawSheet()).observe($main);
+    new ResizeObserver(() => {
+      if(DAE.Mobile.on && !isMoved) fitView();
+      drawSheet();
+    }).observe($main);
     requestAnimationFrame(tick);
     addEventListener('keyup', e => {
       if(e.key === ' ') spaceDown = false;

@@ -64,3 +64,10 @@
 .sc-ha button { padding: 2px 5px; }
 .sc-h.pin .sc-ha button:first-child { color: var(--accent); }
 .sc-note { padding: 4px 8px; font-size: 12px; margin: 0; }
+
+@media (max-width: 760px) {
+  .sc { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .sc-main { grid-area: 1 / 1 / 2 / 2; padding: 12px; }
+  .sc-in { min-width: 0; }
+  .sc-help { display: none; }
+}

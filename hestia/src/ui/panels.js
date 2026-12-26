@@ -28,6 +28,7 @@ class Panels {
       $b.onclick = a[3];
       $a.append($b);
     }
+    DAE.Mobile.more('#btn-redo, #btn-search, #btn-new, .file');
     // rail
     const $r = document.getElementById('rail');
     for(const t of Tools.TOOLS) {

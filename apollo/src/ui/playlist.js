@@ -139,7 +139,16 @@ class Playlist {
 
     // clips: left = place / pick, right = clear, drag paints along the row
     $pl.querySelectorAll('[data-c]').forEach($c => {
+      // a finger only paints once it lifts on the cell, so scrolling changes nothing
+      $c.onclick = e => {
+        if(e.pointerType !== 'touch') return;
+        paint(e);
+        Playlist.endPaint();
+      };
       $c.onpointerdown = e => {
+        if(e.pointerType !== 'touch') paint(e);
+      };
+      const paint = e => {
         e.preventDefault();
         const [tid, bar] = $c.dataset.c.split(':').map(Number);
         const t = tr(tid);

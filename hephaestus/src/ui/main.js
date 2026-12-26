@@ -20,6 +20,7 @@
       DAE.MapView.init();
       DAE.Seeds.init();
       DAE.TestView.init();
+      Main.phone();
       App.on(reason => Main.refresh(reason));
       Main.keys();
       Main.drop();
@@ -122,6 +123,22 @@
         Dom.button('rotate-left', '', 'Undo (Ctrl+Z)', () => App.undo()),
         Dom.button('rotate-right', '', 'Redo (Ctrl+Y)', () => App.redo()),
       );
+    }
+
+    /** Phone layout: panels in the bottom bar, the less used controls behind the ellipsis. */
+    static phone() {
+      const [$new] = document.querySelectorAll('#file-bar button');
+      const [, $redo] = document.querySelectorAll('#history-bar button');
+      const [, $previous, $next] = document.querySelectorAll('#seed-bar button');
+      $new.id = 'new-btn';
+      $redo.id = 'redo-btn';
+      $previous.id = 'seed-previous';
+      $next.id = 'seed-next';
+      DAE.Mobile.more('#new-btn, #redo-btn, #seed, #seed-previous, #seed-next, #size-bar, #export-btn, .file');
+      DAE.Mobile.bar([
+        { icon: 'layer-group', label: 'Pipeline', target: '#pipe' },
+        { icon: 'sliders', label: 'Settings', target: '#side' },
+      ]);
     }
 
     static exportButton() {

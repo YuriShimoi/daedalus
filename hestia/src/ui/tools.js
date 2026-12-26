@@ -28,6 +28,14 @@ class Tools {
     addEventListener('pointerup', Tools.#up);
     $b.addEventListener('wheel', Tools.#wheel, { passive: false });
     $b.addEventListener('dblclick', Tools.#dbl);
+    DAE.Touch.pinch($b, {
+      start: Tools.#drop,
+      move: (factor, x, y, dx, dy) => {
+        DAE.View.pan(App.view, dx, dy);
+        App.zoomAt(factor, x, y);
+        Tools.#saveView();
+      },
+    });
     $b.addEventListener('contextmenu', Tools.#context);
     $b.addEventListener('focusout', e => {
       if(e.target.classList?.contains('editor')) Tools.commit(e.target.value);
@@ -496,6 +504,18 @@ class Tools {
   //#endregion
 
   //#region [ Up ]
+  /** Gives up the current drag: a second finger landed. What the first one drew is undone. */
+  static #drop = () => {
+    const d = Tools.drag;
+    if(!d) return;
+    Tools.drag = null;
+    App.$board.classList.remove('panning');
+    document.getElementById('marquee').style.display = 'none';
+    const hasEdit = d.started || ['pen', 'shape', 'line'].includes(d.kind);
+    if(hasEdit) App.undo();
+    else Render.overlay();
+  };
+
   static #up = e => {
     const d = Tools.drag;
     if(!d) return;

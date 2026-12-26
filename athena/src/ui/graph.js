@@ -5,6 +5,8 @@ class Graph {
   static ZOOM = [0.04, 6];
   static GRID = 40;                 // snap step, shown by the dot grid
   static #drag = null;
+  static #isFitted = true;          // no pan or zoom since the last fit
+  static #tap = { time: 0, x: 0, y: 0 };   // last click, to find double ones
 
   static init($el) {
     Graph.$el = $el;
@@ -12,12 +14,28 @@ class Graph {
       e.preventDefault();
       Graph.zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, Graph.#point(e));
     }, { passive: false });
-    $el.addEventListener('mousedown', Graph.#down);
-    window.addEventListener('mousemove', Graph.#move);
-    window.addEventListener('mouseup', Graph.#up);
-    // the menu opens from mouseup (right button, no drag), so a right-drag never shows it
-    $el.addEventListener('contextmenu', e => e.preventDefault());
-    new ResizeObserver(() => Graph.#apply()).observe($el);
+    $el.addEventListener('pointerdown', Graph.#down);
+    window.addEventListener('pointermove', Graph.#move);
+    window.addEventListener('pointerup', Graph.#up);
+    // the menu opens from pointerup (right button, no drag), so a right-drag never shows it;
+    // a finger held still has no button to release and opens it here
+    $el.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if(e.pointerType === 'touch') Graph.#hold(e);
+    });
+    DAE.Touch.pinch($el, {
+      start: () => Graph.#cancel(),
+      move: (factor, x, y, dx, dy) => {
+        Graph.#isFitted = false;
+        DAE.View.pan(Graph.view, dx, dy);
+        DAE.View.zoomAt(Graph.view, Graph.#rect(), factor, x, y, Graph.ZOOM[0], Graph.ZOOM[1]);
+        Graph.#apply();
+      },
+    });
+    new ResizeObserver(() => {
+      if(DAE.Mobile.on && Graph.#isFitted) Graph.fit();
+      else Graph.#apply();
+    }).observe($el);
   }
 
   static draw(model, opts) {
@@ -75,6 +93,7 @@ class Graph {
     const box = { x: (minX + maxX - w) / 2, y: (minY + maxY - h) / 2, w, h };
     const limits = { pad: 0, min: Graph.ZOOM[0], max: Graph.ZOOM[1] };
     DAE.View.fit(Graph.view, Graph.#rect(), box, limits);
+    Graph.#isFitted = true;
     Graph.#apply();
   }
 
@@ -83,10 +102,11 @@ class Graph {
     const r = Graph.#rect();
     const s = at ? DAE.View.toScreen(Graph.view, r, at.x, at.y) : { x: undefined, y: undefined };
     DAE.View.zoomAt(Graph.view, r, f, s.x, s.y, Graph.ZOOM[0], Graph.ZOOM[1]);
+    Graph.#isFitted = false;
     Graph.#apply();
   }
 
-  /** Mouse event -> map coordinates. */
+  /** Pointer event -> map coordinates. */
   static #point(e) {
     return DAE.View.toWorld(Graph.view, Graph.#rect(), e.clientX, e.clientY);
   }
@@ -101,8 +121,31 @@ class Graph {
     return null;
   }
 
+  static #cancel() {
+    Graph.#drag = null;
+    Graph.$el.classList.remove('panning', 'moving');
+  }
+
+  /** Long press: the right-click menu. */
+  static #hold(e) {
+    if(!Graph.#drag || Graph.#drag.moved) return;
+    Graph.#cancel();
+    Menu.open(e, Graph.#hit(e.target), Graph.#point(e));
+  }
+
+  /** True on the second of two quick clicks at the same spot. */
+  static #isDouble(e) {
+    const last = Graph.#tap;
+    const near = Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24;
+    const isDouble = near && e.timeStamp - last.time < 400;
+    Graph.#tap = { time: isDouble ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+    return isDouble;
+  }
+
   static #down(e) {
     if(e.button !== 0 && e.button !== 2) return;
+    // a drag redraws the map, and a finger loses its target with it: keep its events here
+    if(e.pointerType === 'touch') Graph.$el.setPointerCapture(e.pointerId);
     const hit = Graph.#hit(e.target);
     const p = Graph.#point(e);
     const edit = App.mode === 'edit';
@@ -132,6 +175,7 @@ class Graph {
     if(d.kind === 'pan') {
       if(Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 3) d.moved = true;
       Graph.view = DAE.View.pan({ ...d.view }, e.clientX - d.sx, e.clientY - d.sy);
+      if(d.moved) Graph.#isFitted = false;
       Graph.#apply();
     }
     else if(d.kind === 'move') {
@@ -208,8 +252,8 @@ class Graph {
     Graph.#svg()?.querySelector('#snap-guides')?.remove();
     Graph.$el.classList.remove('panning', 'moving');
     if(!d) return;
-    // double-clicks come from the mouseup click count: the first click re-renders, so a dblclick event would hit a removed node
-    const dbl = e.detail >= 2 && App.mode === 'edit';
+    // the first click re-renders, so a dblclick event would hit a removed node: count them here
+    const dbl = Graph.#isDouble(e) && App.mode === 'edit';
     if(d.kind === 'pan') {
       if(d.moved || !e.target.closest?.('#graph')) return;
       return dbl ? Inspector.addRoom(Graph.snap(Graph.#point(e))) : App.select(null);

@@ -17,6 +17,10 @@
     #top nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
     #top nav a { padding: 5px 8px; border-radius: var(--r); color: var(--muted); text-decoration: none; font-size: 12px; }
     #top nav a:hover { background: var(--raised); color: var(--text2); }
+    @media (max-width: 760px) {
+      #top nav { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+      #top .muted, #top .vr { display: none; }
+    }
     main { max-width: 1000px; margin: 0 auto; padding: 10px 16px 60px; }
     h2 { margin: 34px 0 10px; font-size: 18px; }
     p, li { color: var(--text2); }
@@ -132,6 +136,7 @@
       <li><b>Panes</b>: CSS grid with <code>gap: 1px</code> over a <code>--line</code> background (or <code>box-shadow: inset 1px 0 0 var(--line)</code>). No outer margin, no corners, no gap wider than 1px.</li>
       <li><b>Surfaces</b>: the main work area (canvas, editor) is <code>--raised</code>; side panes and docks are <code>--base</code>; tab strips are <code>--deep</code>.</li>
       <li><b>Pane padding</b>: 10px 14px. Section headers start each block, 14px above and 8px below.</li>
+      <li><b>Phone</b> (760px and less, <code>shared/mobile.css</code> + <code>shared/mobile.js</code>): the work area fills the screen, a bottom bar opens one side pane at a time under it, and header controls that don't fit wait behind an ellipsis button. Canvas views zoom with two fingers (<code>shared/touch.js</code>).</li>
     </ul>
     <div class="demo">
       <div style="flex:1;min-width:280px">

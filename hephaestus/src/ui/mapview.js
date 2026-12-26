@@ -26,6 +26,15 @@
       $c.addEventListener('pointerup', () => MapView.up());
       $c.addEventListener('pointerleave', () => MapView.readout(null));
       $c.addEventListener('dblclick', () => MapView.fit());
+      DAE.Touch.pinch($c, {
+        start: () => MapView.up(),
+        move: (factor, x, y, dx, dy) => {
+          View.pan(MapView.view, dx, dy);
+          View.zoomAt(MapView.view, MapView.rect(), factor, x, y, 0.25, 60);
+          MapView.auto = false;
+          MapView.draw();
+        },
+      });
       MapView.tools();
       App.on(reason => {
         if(reason === 'run') MapView.update();

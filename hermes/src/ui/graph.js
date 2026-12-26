@@ -19,6 +19,17 @@
       $svg.addEventListener('pointerdown', e => Graph.down(e));
       $svg.addEventListener('pointermove', e => Graph.move(e));
       $svg.addEventListener('pointerup', e => Graph.up(e));
+      DAE.Touch.pinch($svg, {
+        start: () => {
+          Graph.drag = null;
+        },
+        move: (factor, x, y, dx, dy) => {
+          View.pan(Graph.view, dx, dy);
+          View.zoomAt(Graph.view, Graph.rect(), factor, x, y, 0.1, 3);
+          Graph.auto = false;
+          Graph.place();
+        },
+      });
       new ResizeObserver(() => {
         if(Graph.auto) Graph.fit();
       }).observe($svg);

@@ -28,7 +28,7 @@ body {
 
 /* canvas */
 #canvas { grid-area: 2 / 1 / 3 / 2; position: relative; background: var(--raised); overflow: hidden; }
-#graph { position: absolute; inset: 0; cursor: grab; user-select: none; }
+#graph { position: absolute; inset: 0; cursor: grab; user-select: none; touch-action: none; }
 #graph.panning { cursor: grabbing; }
 #graph svg { width: 100%; height: 100%; display: block; }
 #graph .room { cursor: move; }
@@ -153,3 +153,16 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top
 dialog .seed { display: flex; gap: 4px; }
 dialog .seed input { flex: 1; min-width: 0; }
 dialog .seed button { flex: none; padding: 4px 9px; }
+
+/* phone: every block of the dock is its own sheet */
+@media (max-width: 760px) {
+  #canvas { grid-area: 2 / 1 / 3 / 2; }
+  #canvas .hint { display: none; }
+  .canvas-tools button { min-width: 40px; height: 40px; }
+  .mode-banner { display: none; }
+  #dock { display: contents; }
+  #dock > div.m-open { padding: 10px 14px; background: var(--base); }
+  .tabs { flex: none; }
+  .tabs button { padding: 8px 10px; font-size: 14px; }
+  dialog { width: auto; max-width: calc(100vw - 16px); }
+}

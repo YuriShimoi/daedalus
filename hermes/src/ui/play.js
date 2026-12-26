@@ -26,6 +26,7 @@
 
     static show() {
       DAE.Inspector.show('play');
+      DAE.Mobile.open('#side');
     }
 
     static pick(k) {

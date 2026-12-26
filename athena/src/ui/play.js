@@ -22,6 +22,7 @@ class Play {
     $b.textContent = 'Play mode · click a linked room to move · Esc to leave';
     document.getElementById('hint').hidden = true;
     Play.#draw();
+    DAE.Mobile.open('#dock-side');
   }
 
   static stop() {
